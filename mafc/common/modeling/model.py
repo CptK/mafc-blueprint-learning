@@ -6,6 +6,8 @@ from pydantic import BaseModel
 from mafc.common.logger import logger
 from mafc.common.modeling.message import Message
 from mafc.common.modeling.utils import (
+    cap_attached_images,
+    messages_with_videos_as_frames,
     model_specifier_to_shorthand,
     get_model_context_window,
     get_model_api_pricing,
@@ -83,6 +85,13 @@ class Model(ABC):
     cache_write_cost_multiplier: float = 1.25
     cache_read_cost_multiplier: float = 0.1
 
+    # Ceiling on attached images per request, applied in `_prepare_messages`. The
+    # default is a floor across the providers in use rather than any one provider's
+    # true limit: vLLM defaults `--limit-mm-per-prompt` to 100 and Anthropic accepts
+    # 100 images per request, so 100 is safe everywhere. Subclasses may raise it where
+    # the provider allows more; None disables the cap.
+    max_images_per_request: int | None = 100
+
     def __init__(
         self,
         specifier: str,
@@ -107,6 +116,18 @@ class Model(ABC):
     def _do_generate(self, messages: list[Message]) -> Response:
         """Send a role-annotated message list to the model and return the response."""
         pass
+
+    def _prepare_messages(self, messages: list[Message]) -> list[Message]:
+        """Normalize a message list into exactly what goes over the wire.
+
+        Every adapter routes through here, so this is the single place that decides
+        how much media a request carries. Order matters: videos become frames first,
+        because each frame counts against the provider's image ceiling.
+        """
+        return cap_attached_images(
+            messages_with_videos_as_frames(messages, self.video_frames_to_sample),
+            self.max_images_per_request,
+        )
 
     def generate(self, messages: list[Message]) -> Response:
         """Timed wrapper around _do_generate; sets duration_ms on the returned Response.

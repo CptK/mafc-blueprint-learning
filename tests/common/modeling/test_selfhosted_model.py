@@ -93,7 +93,7 @@ def test_selfhosted_model_generate(monkeypatch) -> None:
     monkeypatch.setattr("mafc.common.modeling.model.get_model_context_window", lambda n: 1000)
     monkeypatch.setattr("mafc.common.modeling.model.get_model_api_pricing", lambda n: (0.0, 0.0))
     monkeypatch.setattr(
-        "mafc.common.modeling.selfhosted_model.messages_with_videos_as_frames",
+        "mafc.common.modeling.model.messages_with_videos_as_frames",
         lambda messages, n: messages,
     )
     monkeypatch.setattr("mafc.common.modeling.selfhosted_model.globals", _fake_globals("http://host/v1"))
@@ -119,7 +119,7 @@ def test_selfhosted_model_generate_error_paths(monkeypatch) -> None:
     monkeypatch.setattr("mafc.common.modeling.model.get_model_context_window", lambda n: 1000)
     monkeypatch.setattr("mafc.common.modeling.model.get_model_api_pricing", lambda n: (0.0, 0.0))
     monkeypatch.setattr(
-        "mafc.common.modeling.selfhosted_model.messages_with_videos_as_frames",
+        "mafc.common.modeling.model.messages_with_videos_as_frames",
         lambda messages, n: messages,
     )
     monkeypatch.setattr("mafc.common.modeling.selfhosted_model.globals", _fake_globals("http://host/v1"))
@@ -162,7 +162,7 @@ def test_selfhosted_model_error_abbreviates_logged_input(monkeypatch) -> None:
     monkeypatch.setattr("mafc.common.modeling.model.get_model_context_window", lambda n: 1000)
     monkeypatch.setattr("mafc.common.modeling.model.get_model_api_pricing", lambda n: (0.0, 0.0))
     monkeypatch.setattr(
-        "mafc.common.modeling.selfhosted_model.messages_with_videos_as_frames",
+        "mafc.common.modeling.model.messages_with_videos_as_frames",
         lambda messages, n: messages,
     )
     monkeypatch.setattr("mafc.common.modeling.selfhosted_model.globals", _fake_globals("http://host/v1"))

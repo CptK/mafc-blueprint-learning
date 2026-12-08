@@ -29,8 +29,6 @@ from mafc.agents.web_search.retrieval import (
 )
 from mafc.agents.web_search.tracing import WebSearchTraceRecorder
 
-_MAX_MEDIA_PER_REQUEST = 50
-
 
 def _parse_synthesis_response(
     response_text: str, media_items: list[Image | Video]
@@ -157,6 +155,10 @@ class WebSearchAgent(Agent):
         if not evidence_blocks:
             return None, None
 
+        if all_media:
+            deduped = deduplicate_media(MultimodalSequence(*all_media))
+            all_media = deduped.images + deduped.videos
+
         media_instruction = build_media_json_instruction(all_media, context="The evidence")
 
         synthesis_prompt = (
@@ -167,14 +169,20 @@ class WebSearchAgent(Agent):
             "Call out important uncertainties or missing evidence.\n"
             "Return strict JSON only with schema:\n"
             '  {"synthesis": "..."}\n'
-            f"{media_instruction}\n"
             f"Task:\n{instruction}\n\n"
             f"Accepted evidence:\n{chr(10).join(evidence_blocks)}"
+            # Trails the evidence for the same reason as in summarize_observation: the
+            # roster's tags resolve into attachments, and only the first occurrence of
+            # each item survives deduplication.
+            f"{media_instruction}"
         )
-        if all_media:
-            deduped = deduplicate_media(MultimodalSequence(*all_media))
-            all_media = (deduped.images + deduped.videos)[:_MAX_MEDIA_PER_REQUEST]
-        content = MultimodalSequence(synthesis_prompt, *all_media)
+        # Each evidence summary already names its media inline, so the appended items
+        # are duplicates of tags in the text. Deduplicating the assembled sequence
+        # collapses them instead of uploading every picture twice.
+        content = deduplicate_media(
+            MultimodalSequence(synthesis_prompt, *all_media), keep_reference_text=True
+        )
+        all_media = content.images + content.videos
         try:
             resp = self.summarization_model.generate([Message(role=MessageRole.USER, content=content)])
             synthesis, relevant_media = _parse_synthesis_response(resp.text, all_media)

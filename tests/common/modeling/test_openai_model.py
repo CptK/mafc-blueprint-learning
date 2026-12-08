@@ -160,7 +160,7 @@ def test_openai_model_generate(monkeypatch) -> None:
     monkeypatch.setattr("mafc.common.modeling.model.get_model_context_window", lambda n: 1000)
     monkeypatch.setattr("mafc.common.modeling.model.get_model_api_pricing", lambda n: (1.0, 2.0))
     monkeypatch.setattr(
-        "mafc.common.modeling.openai_model.messages_with_videos_as_frames", lambda messages, n: messages
+        "mafc.common.modeling.model.messages_with_videos_as_frames", lambda messages, n: messages
     )
     monkeypatch.setattr(
         "mafc.common.modeling.openai_model.OpenAIAPI",
@@ -183,7 +183,7 @@ def test_openai_model_generate_error_paths(monkeypatch) -> None:
     monkeypatch.setattr("mafc.common.modeling.model.get_model_context_window", lambda n: 1000)
     monkeypatch.setattr("mafc.common.modeling.model.get_model_api_pricing", lambda n: (1.0, 2.0))
     monkeypatch.setattr(
-        "mafc.common.modeling.openai_model.messages_with_videos_as_frames", lambda messages, n: messages
+        "mafc.common.modeling.model.messages_with_videos_as_frames", lambda messages, n: messages
     )
     monkeypatch.setattr("mafc.common.modeling.openai_model.OpenAIAPI", lambda model, context_window: None)
 
@@ -221,7 +221,7 @@ def test_openai_model_error_abbreviates_logged_input(monkeypatch) -> None:
     monkeypatch.setattr("mafc.common.modeling.model.get_model_context_window", lambda n: 1000)
     monkeypatch.setattr("mafc.common.modeling.model.get_model_api_pricing", lambda n: (1.0, 2.0))
     monkeypatch.setattr(
-        "mafc.common.modeling.openai_model.messages_with_videos_as_frames", lambda messages, n: messages
+        "mafc.common.modeling.model.messages_with_videos_as_frames", lambda messages, n: messages
     )
     monkeypatch.setattr("mafc.common.modeling.openai_model.OpenAIAPI", lambda model, context_window: None)
 

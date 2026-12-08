@@ -10,9 +10,7 @@ from mafc.common.modeling.model import Model, Response
 from mafc.common.modeling.message import Message, MessageRole
 from mafc.common.modeling.prompt import Prompt
 from mafc.utils.parsing import extract_json_object, is_failed_model_text
-from mafc.utils.media import build_media_json_instruction, parse_media_relevance
-
-_MAX_MEDIA_PER_REQUEST = 50
+from mafc.utils.media import build_media_json_instruction, deduplicate_media, parse_media_relevance
 
 
 def synthesize_step(model: Model, instruction: str, observations: list[str]) -> str:
@@ -86,15 +84,26 @@ def summarize_observation(
         '  {"facts": ["...", ...], "no_relevant_content": true|false}\n'
         "- Set no_relevant_content to true if the page contains no relevant information.\n"
         "- Limit facts to 15 bullets maximum.\n"
-        f"{media_instruction}\n"
         f"{claim_block}"
         f"Search query: {instruction}\n\n"
         f"Page content:\n{observation}"
+        # The roster must trail the page content. Every <image:N> in a prompt string is
+        # resolved into an attached item, and deduplication keeps the first occurrence,
+        # so a roster placed above would swallow the tags into an unnamed block of
+        # pixels and leave the article carrying only text.
+        f"{media_instruction}"
     )
-    content: MultimodalSequence = MultimodalSequence(summary_prompt, *media_items[:_MAX_MEDIA_PER_REQUEST])
+    # `observation` is str(content) upstream, so it already names every item in
+    # media_items. Building the sequence resolves those names back into attachments;
+    # deduplication keeps each item once, at its position in the article, and degrades
+    # the roster and the trailing append to plain reference text.
+    content: MultimodalSequence = deduplicate_media(
+        MultimodalSequence(summary_prompt, *media_items), keep_reference_text=True
+    )
+    attached: list[Image | Video] = content.images + content.videos
     try:
         resp = model.generate([Message(role=MessageRole.USER, content=content)])
-        summary_text, relevant_media = _parse_summarize_response(resp.text, media_items)
+        summary_text, relevant_media = _parse_summarize_response(resp.text, attached)
         return summary_text, relevant_media, resp
     except Exception:
         return "", [], None

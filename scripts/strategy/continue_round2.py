@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Continue an existing one-round strategy run with a second investigation round.
+"""Continue a finished strategy run with one more investigation round.
 
-Reuses the round-1 evidence recorded in <run_dir>/traces instead of re-running
-the whole investigation: for each claim the planner sees the round-1 evidence
-and action history and decides round-2 tool calls (or done). Only claims that
+Reuses the evidence recorded in <run_dir>/traces instead of re-running the whole
+investigation: for each claim the planner sees the evidence and action history the
+source run ended with, and decides one more round of tool calls (or done).
+Use --round to say which round is being added (default 2, i.e. extending a
+one-round run; pass 3 to extend a two-round run). Only claims that
 gain new evidence are re-judged; all others keep their original prediction, so
 API cost is limited to one planner call per claim plus the requested follow-up
 tool calls and judging of changed claims.
@@ -11,12 +13,12 @@ tool calls and judging of changed claims.
 Claims that errored in the source run (no judge prompt in the trace) are re-run
 from scratch.
 
-Caveat: round 1 originally ran under a "FINAL round" directive, so this is an
-approximation of a native max_rounds=2 run — round-1 behavior is frozen.
+Caveat: the source run's last round ran under a "FINAL round" directive, so this is
+an approximation of a native max_rounds=N run — earlier rounds are frozen.
 
 Usage:
-  python scripts/continue_round2.py --run-dir out/<run> --out-dir out/<run>-round2 \
-      [--workers 8] [--first-n N] [--only-ids ids.json|id1,id2]
+  python scripts/strategy/continue_round2.py --run-dir out/<run> --out-dir out/<run>-round2 \
+      [--round 2] [--workers 8] [--first-n N] [--only-ids ids.json|id1,id2]
 """
 
 from __future__ import annotations
@@ -66,6 +68,9 @@ from mafc.single_file_strategy.tracing import StrategyRunTrace  # noqa: E402
 _write_lock = threading.Lock()
 _thread_local = threading.local()
 
+# Which round this invocation appends; set once in main() before any worker starts.
+_ROUND = 2
+
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
@@ -74,6 +79,12 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--first-n", type=int, default=None)
     p.add_argument("--only-ids", default=None, help="Comma-separated claim_ids or a JSON file with a list.")
+    p.add_argument(
+        "--round",
+        type=int,
+        default=2,
+        help="Which round to add. 2 extends a one-round run, 3 extends a two-round run.",
+    )
     return p.parse_args()
 
 
@@ -117,12 +128,14 @@ def parse_round1_evidence(trace: dict) -> list[Evidence] | None:
 
 
 def parse_round1_history(trace: dict) -> list[str]:
+    """Action history from every round the source run recorded, tagged with its round."""
     history = []
     for rd in trace.get("rounds") or []:
+        idx = rd.get("round", "?")
         for tc in rd.get("tool_calls") or []:
             tool = tc.get("tool") or "?"
             instr = (tc.get("instruction") or "")[:80]
-            history.append(f"{tool}: {instr} -> completed in round 1")
+            history.append(f"{tool}: {instr} -> completed in round {idx}")
     return history
 
 
@@ -130,7 +143,7 @@ def get_agent(config, benchmark, trace_dir):
     """One StrategyAgent per worker thread (agents are not shared across threads)."""
     if not hasattr(_thread_local, "agent"):
         _thread_local.agent = build_fact_check_agent(config, benchmark, trace_dir=trace_dir)
-        _thread_local.agent.max_rounds = 2
+        _thread_local.agent.max_rounds = _ROUND
     return _thread_local.agent
 
 
@@ -153,7 +166,7 @@ def continue_one(sample, orig_row, trace_path, config, benchmark, trace_dir) -> 
     errors: list[str] = []
     session = AgentSession(
         id=f"benchmark:{sample.id}",
-        goal=Prompt(text="Fact-check this claim (round-2 continuation)."),
+        goal=Prompt(text=f"Fact-check this claim (round-{_ROUND} continuation)."),
         claim=claim,
         cutoff_date=claim.date.date() if claim.date is not None else None,
     )
@@ -166,7 +179,9 @@ def continue_one(sample, orig_row, trace_path, config, benchmark, trace_dir) -> 
     )
 
     try:
-        agent._run_round(session, claim, evidences, history, errors, trace, round_idx=2, last_round=True)
+        agent._run_round(
+            session, claim, evidences, history, errors, trace, round_idx=_ROUND, last_round=True
+        )
         new_evidence = len(evidences) > n_before
 
         if not new_evidence:
@@ -189,9 +204,13 @@ def continue_one(sample, orig_row, trace_path, config, benchmark, trace_dir) -> 
             return row
 
         summary = trace.trace.get("summary") or {}
+        # The judge's pre-snap aggregate. Without this the row keeps the source run's
+        # score alongside the new label, which silently corrupts every regression metric.
+        score = decision.get("score")
         row = dict(orig_row)
         row.update(
             predicted=predicted,
+            predicted_score=(float(score) if isinstance(score, (int, float)) else None),
             correct=predicted == sample.label.value,
             errors=errors,
             duration_ms=round((time.monotonic() - start) * 1000),
@@ -216,7 +235,9 @@ def continue_one(sample, orig_row, trace_path, config, benchmark, trace_dir) -> 
 
 
 def main() -> None:
+    global _ROUND
     args = parse_args()
+    _ROUND = args.round
     run_dir = Path(args.run_dir)
     out_dir = Path(args.out_dir)
     trace_dir = out_dir / "traces"
@@ -272,7 +293,7 @@ def main() -> None:
     cost_total = 0.0
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         futures = [pool.submit(continue_one, s, r, tp, config, benchmark, trace_dir) for s, r, tp in jobs]
-        with tqdm(total=len(jobs), desc="round 2", unit="claim") as pbar:
+        with tqdm(total=len(jobs), desc=f"round {_ROUND}", unit="claim") as pbar:
             for fut in as_completed(futures):
                 row = fut.result()
                 mode = row.get("round2_mode", "?")

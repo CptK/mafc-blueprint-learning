@@ -7,7 +7,12 @@ from typing import cast
 from ezmm import MultimodalSequence
 from ezmm.common.items import Image, Video
 
-from mafc.utils.media import deduplicate_media, extract_media_items
+from mafc.utils.media import (
+    build_media_json_instruction,
+    deduplicate_media,
+    extract_media_items,
+    parse_media_relevance,
+)
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "assets"
 
@@ -150,3 +155,90 @@ def test_extract_media_items_images_and_videos(tmp_path: Path) -> None:
     assert img in result
     assert video in result
     assert len(result) == 2
+
+
+# --- media relevance protocol ---
+
+
+def test_build_media_json_instruction_empty() -> None:
+    assert build_media_json_instruction([]) == ""
+
+
+def test_build_media_json_instruction_lists_reference_tags(tmp_path: Path) -> None:
+    path_a = tmp_path / "a.jpg"
+    path_b = tmp_path / "b.jpg"
+    shutil.copy(ASSETS_DIR / "Greece.jpeg", path_a)
+    shutil.copy(ASSETS_DIR / "Paris.avif", path_b)
+    img_a, img_b = _image(path_a), _image(path_b)
+
+    instruction = build_media_json_instruction([img_a, img_b], context="The page")
+
+    assert img_a.reference in instruction
+    assert img_b.reference in instruction
+    assert '"ref"' in instruction
+    assert "2 image(s)" in instruction
+
+
+def test_parse_media_relevance_by_ref(tmp_path: Path) -> None:
+    path_a = tmp_path / "a.jpg"
+    path_b = tmp_path / "b.jpg"
+    shutil.copy(ASSETS_DIR / "Greece.jpeg", path_a)
+    shutil.copy(ASSETS_DIR / "Paris.avif", path_b)
+    img_a, img_b = _image(path_a), _image(path_b)
+
+    entries = [
+        {"ref": img_a.reference, "relevant": False},
+        {"ref": img_b.reference, "relevant": True},
+    ]
+    assert parse_media_relevance(entries, [img_a, img_b]) == [img_b]
+
+
+def test_parse_media_relevance_ref_survives_order_mismatch(tmp_path: Path) -> None:
+    # The model answers about the video, which sits last in media_items but second
+    # in document order. An ordinal would have selected the wrong item here.
+    img_path = tmp_path / "a.jpg"
+    shutil.copy(ASSETS_DIR / "Greece.jpeg", img_path)
+    img = _image(img_path)
+    video = Video(binary_data=b"fake-video-relevance")
+    media_items = [img, video]
+
+    entries = [{"ref": video.reference, "relevant": True}]
+    assert parse_media_relevance(entries, media_items) == [video]
+
+
+def test_parse_media_relevance_index_fallback(tmp_path: Path) -> None:
+    path_a = tmp_path / "a.jpg"
+    path_b = tmp_path / "b.jpg"
+    shutil.copy(ASSETS_DIR / "Greece.jpeg", path_a)
+    shutil.copy(ASSETS_DIR / "Paris.avif", path_b)
+    img_a, img_b = _image(path_a), _image(path_b)
+
+    entries = [{"index": 2, "relevant": True}]
+    assert parse_media_relevance(entries, [img_a, img_b]) == [img_b]
+
+
+def test_parse_media_relevance_ignores_unknown_and_malformed(tmp_path: Path) -> None:
+    img_path = tmp_path / "a.jpg"
+    shutil.copy(ASSETS_DIR / "Greece.jpeg", img_path)
+    img = _image(img_path)
+
+    entries = [
+        {"ref": "<image:999999>", "relevant": True},
+        {"ref": img.reference},
+        {"relevant": True},
+        {"index": "nope", "relevant": True},
+        "not-a-dict",
+    ]
+    assert parse_media_relevance(cast(list[dict], entries), [img]) == []
+
+
+def test_parse_media_relevance_deduplicates_repeated_refs(tmp_path: Path) -> None:
+    img_path = tmp_path / "a.jpg"
+    shutil.copy(ASSETS_DIR / "Greece.jpeg", img_path)
+    img = _image(img_path)
+
+    entries = [
+        {"ref": img.reference, "relevant": True},
+        {"index": 1, "relevant": True},
+    ]
+    assert parse_media_relevance(entries, [img]) == [img]

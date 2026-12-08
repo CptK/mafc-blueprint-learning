@@ -3,8 +3,9 @@
 
 Reads clusters.json, embeddings.json, and claims.json from a dataset directory
 and produces:
-  - cluster_visualization.png  — 2D UMAP scatter plot colored by cluster
-  - cluster_summary.txt        — N representative claims per cluster
+  - cluster_visualization.pdf/.png  — 2D UMAP scatter plot colored by cluster
+  - cluster_summary.txt             — N representative claims per cluster
+  - umap_2d.npz                     — the projection, cached for downstream plots
 
 The 2D projection is computed fresh (independent of the clustering UMAP), using
 the same n_neighbors stored in clusters.json when available.
@@ -29,15 +30,16 @@ import matplotlib.pyplot as plt
 import numpy as np
 from sklearn.preprocessing import normalize
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from mafc.common.logger import logger
 from mafc.learning.analysis_io import load_analyses
 from mafc.learning.embedding_utils import DEFAULT_EMBEDDING_MODEL, build_strategy_fingerprint
 from mafc.learning.models import ArticleAnalysis
 
-_FIG_FILENAME = "cluster_visualization.png"
+_FIG_FILENAME = "cluster_visualization.pdf"
 _SUMMARY_FILENAME = "cluster_summary.txt"
+PROJECTION_FILENAME = "umap_2d.npz"
 
 
 # ---------------------------------------------------------------------------
@@ -59,6 +61,33 @@ def _load_claims_by_id(data_dir: Path) -> dict[str, str]:
 # ---------------------------------------------------------------------------
 # 2-D UMAP projection
 # ---------------------------------------------------------------------------
+
+
+def load_or_project_2d(
+    data_dir: Path,
+    ids: list[str],
+    X: np.ndarray,
+    n_neighbors: int,
+    refresh: bool = False,
+) -> np.ndarray:
+    """2D coordinates for `ids`, cached alongside the dataset.
+
+    Downstream plots (e.g. the post-merge blueprint map) must sit on the same
+    layout as the cluster map to be comparable, so the projection is computed
+    once and reused rather than refitted per plot.
+    """
+    cache_path = data_dir / PROJECTION_FILENAME
+    if cache_path.exists() and not refresh:
+        cached = np.load(cache_path, allow_pickle=False)
+        if cached["ids"].tolist() == ids and int(cached["n_neighbors"]) == n_neighbors:
+            logger.info(f"Reusing cached 2D projection from {cache_path}.")
+            return cached["coords"]
+        logger.info(f"Cached projection in {cache_path} does not match the current points — refitting.")
+
+    coords = _project_2d(X, n_neighbors=n_neighbors)
+    np.savez(cache_path, ids=np.array(ids), coords=coords, n_neighbors=n_neighbors)
+    logger.info(f"Cached 2D projection to {cache_path}.")
+    return coords
 
 
 def _project_2d(X: np.ndarray, n_neighbors: int) -> np.ndarray:
@@ -85,7 +114,7 @@ def _project_2d(X: np.ndarray, n_neighbors: int) -> np.ndarray:
 # ---------------------------------------------------------------------------
 
 
-def _plot(
+def plot_groups(
     coords_2d: np.ndarray,
     point_labels: list[str],  # cluster label or "noise" per point
     cluster_names: list[str],  # ordered unique cluster names (no "noise")
@@ -103,7 +132,7 @@ def _plot(
             coords_2d[noise_mask, 0],
             coords_2d[noise_mask, 1],
             c="lightgrey",
-            s=8,
+            s=20,
             alpha=0.4,
             linewidths=0,
             label="noise",
@@ -117,29 +146,16 @@ def _plot(
             coords_2d[mask, 0],
             coords_2d[mask, 1],
             c=[color],
-            s=18,
+            s=35,
             alpha=0.7,
             linewidths=0,
         )
-        # Label at centroid
-        cx, cy = coords_2d[mask, 0].mean(), coords_2d[mask, 1].mean()
-        short = name if len(name) <= 32 else name[:30] + "…"
-        ax.annotate(
-            short,
-            (cx, cy),
-            fontsize=6.5,
-            ha="center",
-            va="center",
-            bbox=dict(boxstyle="round,pad=0.2", fc="white", alpha=0.6, lw=0),
-        )
-
-    ax.set_title("Cluster visualization (2D UMAP)", fontsize=13)
     ax.set_xticks([])
     ax.set_yticks([])
 
-    # Compact legend
+    # The legend carries the names on its own now that the centroids are unlabeled.
     handles = [
-        plt.Line2D([0], [0], marker="o", color="w", markerfacecolor=color_map[n], markersize=7, label=n)
+        plt.Line2D([0], [0], marker="o", color="w", markerfacecolor=color_map[n], markersize=13, label=n)
         for n in cluster_names
     ]
     if noise_mask.any():
@@ -150,23 +166,18 @@ def _plot(
                 marker="o",
                 color="w",
                 markerfacecolor="lightgrey",
-                markersize=7,
+                markersize=13,
                 label=f"noise ({noise_mask.sum()})",
             )
         )
-    ax.legend(
-        handles=handles,
-        fontsize=7,
-        loc="upper left",
-        bbox_to_anchor=(1.01, 1),
-        borderaxespad=0,
-        framealpha=0.8,
-    )
+    # "best" keeps the legend clear of the points, which sit differently in each plot.
+    ax.legend(handles=handles, fontsize=18, loc="best", framealpha=0.0)
 
     fig.tight_layout()
-    fig.savefig(out_path, dpi=150, bbox_inches="tight")
+    for path in (out_path, out_path.with_suffix(".png")):
+        fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
-    logger.info(f"Saved visualization to {out_path}.")
+    logger.info(f"Saved visualization to {out_path} (and .png).")
 
 
 # ---------------------------------------------------------------------------
@@ -229,7 +240,9 @@ def _write_summary(
 # ---------------------------------------------------------------------------
 
 
-def _process_dir(data_dir: Path, embedding_model: str, n_samples: int) -> None:
+def _process_dir(
+    data_dir: Path, embedding_model: str, n_samples: int, refresh_projection: bool = False
+) -> None:
     for filename in ("clusters.json", "embeddings.json", "claims.json"):
         if not (data_dir / filename).exists():
             logger.error(f"[{data_dir.name}] {filename} not found.")
@@ -257,9 +270,9 @@ def _process_dir(data_dir: Path, embedding_model: str, n_samples: int) -> None:
     X = np.array([all_embeddings[cid][used_model] for cid in eligible_ids], dtype=np.float32)
     X = normalize(X, norm="l2")
     n_neighbors = (cluster_data.get("umap_params") or {}).get("n_neighbors", 15)
-    coords_2d = _project_2d(X, n_neighbors=n_neighbors)
+    coords_2d = load_or_project_2d(data_dir, eligible_ids, X, n_neighbors, refresh=refresh_projection)
 
-    _plot(coords_2d, point_labels, cluster_names, data_dir / _FIG_FILENAME)
+    plot_groups(coords_2d, point_labels, cluster_names, data_dir / _FIG_FILENAME)
     _write_summary(
         clusters, claims_by_id, analyses_by_id, id_to_idx, coords_2d, n_samples, data_dir / _SUMMARY_FILENAME
     )
@@ -293,6 +306,11 @@ def main() -> None:
         default=3,
         help="Number of representative claims to show per cluster (default: 3).",
     )
+    parser.add_argument(
+        "--refresh-projection",
+        action="store_true",
+        help=f"Refit the 2D UMAP even when {PROJECTION_FILENAME} already matches the points.",
+    )
     args = parser.parse_args()
 
     for raw_path in args.data_dir:
@@ -300,7 +318,12 @@ def main() -> None:
         if not data_dir.is_dir():
             logger.error(f"Not a directory: {data_dir}")
             continue
-        _process_dir(data_dir, embedding_model=args.embedding_model, n_samples=args.samples)
+        _process_dir(
+            data_dir,
+            embedding_model=args.embedding_model,
+            n_samples=args.samples,
+            refresh_projection=args.refresh_projection,
+        )
 
 
 if __name__ == "__main__":

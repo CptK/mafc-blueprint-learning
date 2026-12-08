@@ -19,7 +19,15 @@ Results and per-claim traces are written to `out/<run>/`.
 Media geolocation uses a separate model server to avoid CUDA/fork issues when running claims in parallel. Start it before running a benchmark that requires geolocation:
 
 ```bash
-python scripts/geolocator_server.py --model geolocal/StreetCLIP --port 5555 --workers 5
+python -m scripts.geolocator_server --port 5555 --workers 5
+```
+
+By default this serves the `llm` backend on `gemini_3_flash`: the image goes to a multimodal LLM, which returns its top three countries or abstains when the image carries no location cues. Pass `--model` for a different model (any shorthand from `config/available_models.csv`) or `--llm-top-k` for a longer shortlist.
+
+The original CLIP classifier is still available. It scores the image against the fixed country list in `config/default_countries_list.txt` and always names a country, never abstaining:
+
+```bash
+python -m scripts.geolocator_server --backend clip --port 5555 --workers 5
 ```
 
 ## Trace Viewer

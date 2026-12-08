@@ -1,0 +1,394 @@
+description: Verifies claims that TRAVEL WITH an attached image, video, screenshot,
+  official notice, magazine/press cover, poll graphic, digital card, advertisement,
+  or a video/audio clip of an attributed quote — establishing the media item's true
+  provenance, authorship, or synthetic origin via reverse-image/keyframe search, the
+  named entity's own channels, locating the original full recording, geolocation,
+  date/internal-consistency checks, and AI/deepfake detection where warranted, then
+  corroborating or contradicting its claimed context. A MATCH with the claimed context
+  is as valid an outcome as a MISMATCH. Distinct from primary_source_official_scientific_statistical_and_attribution_record_verification
+  (which handles the same subject matter when it is a TEXT-only claim with no attached
+  media) and from origin_and_corroboration_verifier (which handles the narrower case
+  of a dated media event needing independent news corroboration but NO synthetic-origin,
+  quote-clip, or fabricated-document analysis).
+entry_conditions:
+  all:
+  - feature: has_claim_text
+    op: ==
+    value: true
+  any:
+  - feature: asserts_recontextualization
+    op: ==
+    value: true
+  - feature: asserts_synthetic_origin
+    op: ==
+    value: true
+  - feature: asserts_place_or_date
+    op: ==
+    value: true
+  - feature: asserts_identity
+    op: ==
+    value: true
+  - feature: is_document_screenshot
+    op: ==
+    value: true
+  - feature: is_quote_attribution
+    op: ==
+    value: true
+  - feature: is_statistical
+    op: ==
+    value: true
+  - feature: is_scientific_medical
+    op: ==
+    value: true
+  - feature: has_image
+    op: ==
+    value: true
+  - feature: has_video
+    op: ==
+    value: true
+name: media_document_attribution_provenance_and_synthetic_origin
+policy_constraints:
+  allowed_actions:
+  - web_search
+  - media
+  max_iterations: 9
+  require_counterevidence_search: true
+required_checks:
+- description: The item's true origin (earliest upload, original source, creator,
+    original full broadcast, or — for documents/covers/notices/polls/ads/cards/screenshots
+    — whether it exists at all and which account first posted it) was investigated
+    via reverse-image search on keyframes or verbatim source/text lookup. A finding
+    that the item matches its claimed context is as valid as a finding that it does
+    not. Only an EXACT same-frame/same-image match counts as evidence about THIS media;
+    PARTIAL/lookalike/stock-site/mirrored/other-event matches do not.
+  id: media_origin_established
+- description: When the claim attributes an item, statement, poll, cover, notice,
+    digital card, advertisement, product, biography, statistic, law, budget, ruling,
+    or policy to a named organisation, publication, official body, agency, court,
+    or person, that entity's own official website / verified social channels / official
+    records or registries were checked for whether the item genuinely originates from
+    them, and where feasible the entity, creator, photographer, issuing authority,
+    fact-check agency (e.g. PIB, TN Fact Check), or a relevant expert was consulted
+    directly. Confirmation of authenticity and confirmation of fabrication are equally
+    valid; report as unverified if no authoritative source can be reached.
+  id: official_source_and_entity_check
+- description: The claimed event, place, date, identity, authorship, or quote was
+    compared against the item's established provenance using source lookup, official
+    records, geolocation, date verification, or internal-consistency checks (e.g.
+    wrong year, renamed streets, references to later-dated events, satire/parody/prank
+    disclaimers). A MATCH and a MISMATCH are both valid outcomes.
+  id: claimed_context_corroborated
+- description: When the claim concerns what someone said or a specific edited/subtitled/dubbed/stitched
+    clip, the original full-length recording was located (via watermark, official
+    channel, or reverse-image search) and the relevant statements compared against
+    the viral version at specific timestamps to detect stitching from different moments,
+    mistranslation, dubbing, selective cropping, a verbal slip later corrected, an
+    unrelated older speech relabelled, or AI-cloned audio laid over authentic video.
+    Confirming the quote/context is faithful is as valid as finding it altered.
+  id: quote_or_edit_context_checked
+- description: When the claim concerns AI-generation of image/audio/text, deepfakes/lip-sync
+    manipulation, fabricated screenshots (wrong handle, misspelling, backdated publish
+    date), or physical/astronomical/biological/technical/legal/calendar plausibility,
+    synthetic-origin indicators, creator disclaimers/self-labels, tool watermarks
+    (e.g. Veo, Gemini, Grok, SynthID, Midjourney, DALL-E), multiple AI-detection tools
+    (noting they can be contradictory), and expert/official assessment were checked.
+    For alleged statements by public figures, the authentic original recording was
+    located and compared. Report as unverified if inconclusive.
+  id: synthetic_or_plausibility_checked
+- description: When the claim asserts a figure, budget, law, policy, ruling, or official
+    action attributed to a government, agency, court, or institution, the specific
+    numbers/text/timeline were checked against primary official records (legislation
+    text, official budget/statistics reports and their methodology manuals, court/parliament
+    records, agency releases) and, where relevant, the methodology or comparison basis
+    was verified against expert or official clarification. Confirming the claim is
+    as valid as refuting it; report as unverified if primary records are inaccessible.
+  id: statistic_or_official_record_verified
+- description: When the item may originate from a satirical, parody, prank, or meme
+    source, or an impersonating/spoofed page or QR/link-scam, the originating account/website
+    was traced and its self-description, 'About'/disclaimer text, and posting pattern
+    were examined (e.g. self-declared satire sites such as Dunning-Kruger Times /
+    America's Last Line of Defense, April-Fools captions, meme handles, impersonation
+    domains with QR/link redirects). A genuine origin and a satirical/fabricated origin
+    are equally valid findings; report as unverified if the origin cannot be traced.
+  id: satire_or_fabricated_source_checked
+- description: A search for corrections, debunks, official fact-checks (e.g. PIB,
+    TN Fact Check), the named entity's own denial/confirmation, or corroborating primary
+    sources that could confirm or contradict the working conclusion was attempted.
+    For a widely-covered alleged event, the complete absence of any credible corroborating
+    report is itself a meaningful finding.
+  id: counterevidence_checked
+selector_hints:
+  negative:
+    examples:
+    - A text-only statistic, law, quote transcript, or scientific claim with no attached
+      image/video — goes to primary_source_official_scientific_statistical_and_attribution_record_verification.
+    - A dated media event claim needing only independent news corroboration, with
+      no synthetic-origin, fabricated-document, or quote-clip question — goes to origin_and_corroboration_verifier.
+    - A promotion/giveaway/subsidy/recruitment with a link or brand attribution needing
+      domain resolution — goes to offer_authenticity.
+    features: []
+  positive:
+    examples:
+    - This attached viral image shows [named person] doing [action] / is [named person].
+    - This attached clip/document/text is AI-generated, or this notice/magazine cover/poll/ad/digital
+      card image is authentic.
+    - This screenshot claims [named organisation/publication/official body] issued
+      this statement/graphic/cover/poll/notice.
+    - This attached clip shows [official/public figure] saying [quote] (video/audio
+      clip must be authenticated, not a text-only quote).
+    - This satire/parody article image or fabricated screenshot is being shared as
+      a genuine announcement.
+    - This graphic/screenshot presents a government statistic, budget, law, or ruling
+      and the image itself must be traced to its originating account.
+    features:
+    - has_image
+    - has_video
+    - is_multimodal
+    - asserts_synthetic_origin
+    - asserts_identity
+    - is_document_screenshot
+verification_graph:
+  nodes:
+  - actions:
+    - action: media
+      intent: 'Establish the item''s true origin: run reverse-image search on multiple
+        keyframes/frames to find the earliest upload and original source. Record whether
+        each result is an EXACT match (same frames/image) or only PARTIAL/similar.
+        Compare the true origin with the claimed context — a MATCH is as valid a finding
+        as a MISMATCH.'
+      query_guidance: Extract several keyframes and reverse-image search each (Google
+        Lens, TinEye, InVID-WeVerify, Bing). Treat only EXACT same-image/same-frame
+        matches as evidence about THIS media; PARTIAL matches, stock-site lookalikes,
+        mirrored/flipped copies, and results for OTHER media of the same event are
+        not evidence. Note original upload date, uploader, watermark, on-screen logo,
+        and any AI-tool watermark (Veo, Gemini, Grok, SynthID, Midjourney, DALL-E).
+        For documents/screenshots/covers/polls/ads/cards, also search the exact text/headline/handle
+        verbatim to find its earliest source or existence, and note misspellings,
+        wrong usernames, or backdated publication dates that reveal fabrication.
+    - action: web_search
+      intent: 'Establish the core factual context: search for credible reports of
+        the specific claimed event/place/date/identity/statement/poll/statistic/fact
+        to locate likely primary sources and any existing fact-checks. Absence of
+        any credible report and confirmation by credible reports are both valid findings.'
+      query_guidance: Search the claimed actors, location, date, and quoted text in
+        the local language and English. Look for official statements, news coverage,
+        government fact-checks (e.g. PIB, TN Fact Check), and prior debunks referencing
+        THIS item. Note that for a widely-covered event, the complete absence of corroborating
+        reports is itself meaningful.
+    activates_checks:
+    - media_origin_established
+    - claimed_context_corroborated
+    id: layer0_origin
+    transition:
+    - if: continue
+      to: layer1_synthesis
+    type: actions
+  - activates_checks: []
+    id: layer1_synthesis
+    transition:
+    - if: the claim concerns AI-generation of image/audio/text, deepfake/lip-sync
+        editing, a fabricated screenshot/notice, or physical/astronomical/biological/technical/legal/calendar
+        plausibility, or the item shows synthetic artifacts or an AI-tool watermark
+        that needs assessment
+      to: layer2_synthetic
+    - if: the claim asserts a figure, budget, law, ruling, or official policy/action
+        attributed to a government, agency, court, or institution whose numbers or
+        text must be checked against primary official records
+      to: layer2_official_source
+    - if: the claim attributes an item, statement, poll, cover, notice, digital card,
+        advertisement, product, biography, or policy to a named organisation, publication,
+        official body, agency, or person whose authenticity or existence must be confirmed
+        against that entity's own channels/registries, a fact-check agency, or by
+        contacting it; or the item may originate from a satire/parody/meme/impersonating/QR-scam
+        account whose nature must be established
+      to: layer2_official_source
+    - if: the claim concerns what someone said in a video/audio clip and the original
+        full recording must be located to check for stitching, mistranslation, dubbing,
+        selective editing, a corrected verbal slip, an unrelated older speech relabelled,
+        or AI-cloned audio over real video
+      to: layer2_quote_context
+    - if: the item appears authentic but the claimed event/place/date/identity may
+        be wrong, and provenance points to a geolocatable scene, specific creator,
+        or datable original upload that needs direct confirmation
+      to: layer2_primary_source
+    - if: origin and claimed context are already established with sufficient EXACT-match
+        evidence in either direction
+      to: finalize
+    - if: evidence is insufficient, contradictory, or the true origin remains unresolved
+      to: layer2_primary_source
+    type: synthesis
+  - actions:
+    - action: media
+      intent: 'Assess whether the media/audio/text is AI-generated or manipulated,
+        whether a screenshot/notice was fabricated, or whether the underlying scientific/technical/biological/legal/calendar
+        claim is plausible: look for generation artifacts, deepfake/lip-sync inconsistencies,
+        creator disclaimers or AI self-labels on the original post, AI-tool watermarks,
+        spelling errors / wrong handles / backdated publish dates in screenshots,
+        and run/consult multiple AI-detection tools (image, audio, and text where
+        relevant). If the claim alleges a specific statement by a public figure, ALSO
+        locate the authentic original recording and compare it directly, and consider
+        whether the audio may be AI-cloned even when the video is genuine. Confirming
+        authenticity/plausibility is as valid as detecting synthesis/implausibility;
+        note AI detectors can be contradictory.'
+      query_guidance: Inspect for visual/audio inconsistencies (unnatural lip-sync,
+        distorted hands/fingers, glitching logos/nameplates, gibberish/blurred text,
+        morphing backgrounds, reused audio, missing microphones, lack of camera shake).
+        Check the original upload's caption/bio/comments for disclaimers or self-labels
+        ('AI generated', '#ai', 'scripted drama', 'parody/satire', 'April fools')
+        and for tool watermarks (Veo, Gemini, Grok, SynthID, Midjourney, DALL-E).
+        For fabricated screenshots, verify the exact username, spelling, and publication/backdate
+        against the genuine account. Cross-check physical/astronomical/biological/technical/legal/calendar
+        plausibility against authoritative references (official product specs, endangered-species
+        lists, legislation text, geological/astronomical/seismic data, ingredient/additive
+        lists, calendar math). For alleged official statements, find the genuine full
+        recording (ANI, Newsweek, ISPR, official livestream) and compare timestamps
+        and audio. Report as unverified if inconclusive.
+    - action: web_search
+      intent: Corroborate the plausibility/synthetic/fabrication assessment with expert
+        commentary, official records, or existing fact-checks on this specific item.
+      query_guidance: Search for expert statements (deepfake analysis units such as
+        DAU, entomologists, geologists, astronomers, physicists, publishing/AI-detection
+        experts, constitutional/legal scholars, product manufacturers), official data
+        (satellite/seismic records, official denials, legislation, PIB/agency fact-checks),
+        and prior debunks or confirmations referencing THIS item.
+    activates_checks:
+    - synthetic_or_plausibility_checked
+    - satire_or_fabricated_source_checked
+    id: layer2_synthetic
+    transition:
+    - if: continue
+      to: layer3_corroboration
+    type: actions
+  - actions:
+    - action: web_search
+      intent: 'Confirm whether the item, figure, or action genuinely originates from
+        the named entity or exists at all: check that entity''s own official website,
+        verified social accounts, and official records/registries for the claimed
+        cover, statement, poll, notice, digital card, advertisement, product, biography,
+        statistic, budget, law, ruling, or policy. Also determine whether the item
+        traces to a satirical, parody, prank, meme, impersonating, or QR/link-scam
+        source. Confirmation of authenticity and confirmation of fabrication/satire
+        are equally valid.'
+      query_guidance: Search the official domain and verified handles of the named
+        organisation/publication/agency/person for the exact item or headline. Check
+        official registries or records (municipal records, parliament/legislation
+        sites, court records, official budget/statistics reports and their methodology
+        manuals, endangered-species lists, product/publisher catalogues, poll-firm
+        archives, magazine issue archives, cardinal/office registries, development-agency
+        project lists). For statistical/policy claims, verify the specific numbers,
+        text, timeframe, and comparison basis against the primary official source
+        and note any methodological caveats. If the item may be satire/parody/prank,
+        trace the originating account/website and read its 'About'/disclaimer text
+        and posting pattern (self-declared satire sites such as Dunning-Kruger Times
+        / America's Last Line of Defense, April-Fools captions, meme handles). Where
+        the item is an advertisement, notice, or card with an embedded link or QR
+        code, check where that link/QR redirects (impersonation, phishing/scam, closed
+        channel). Also check relevant fact-check agencies (PIB, TN Fact Check) for
+        official clarifications. Note whether the entity's own sources carry the item,
+        deny it, or are silent; a fabricated issue-number/cover/poll often does not
+        exist on the official archive at all.
+    - action: web_search
+      intent: Where feasible, obtain direct confirmation from the entity, creator,
+        photographer, issuing authority, agency spokesperson, or a relevant domain
+        expert. A statement confirming authenticity/accuracy is as valid as one confirming
+        fabrication; report as unverified if no authoritative response is available.
+      query_guidance: Look for direct verifications reported by fact-checkers (org
+        spokespersons, editors, CEOs, creators, embassy press officers, ministry/agency
+        press offices, statisticians, experts, service agencies) or the entity's own
+        disclaimer posts. Note any explicit confirmation or denial and its source.
+        Check for internal inconsistencies (outdated street names, wrong dates, non-existent
+        issue numbers, mismatched timelines, satire/parody/prank disclaimers) that
+        reveal fabrication or misattribution.
+    activates_checks:
+    - official_source_and_entity_check
+    - statistic_or_official_record_verified
+    - satire_or_fabricated_source_checked
+    - claimed_context_corroborated
+    id: layer2_official_source
+    transition:
+    - if: continue
+      to: layer3_corroboration
+    type: actions
+  - actions:
+    - action: web_search
+      intent: Locate the original, full-length recording of the speaker/event and
+        compare the claimed statement against what was actually said at specific timestamps.
+        Confirming the quote is faithful is as valid as finding it stitched, mistranslated,
+        dubbed, cropped out of context, a verbal slip later corrected, an unrelated
+        older speech relabelled, or fitted with AI-cloned audio.
+      query_guidance: Trace watermarks and reverse-image results to the original broadcaster's
+        channel (news agency YouTube, official livestream, parliament/press-secretariat
+        channel). Compare specific timestamps; note if sentences were stitched from
+        different moments, subtitles/dubbing differ from the original-language audio,
+        context was removed, the speaker corrected a slip, or the clip is an older
+        speech on an unrelated topic. Also check whether the audio may be AI-cloned
+        even when the video is real (run audio through AI-voice detectors).
+    - action: web_search
+      intent: Corroborate the quote finding with official clarifications, the speaker's
+        own statements, or prior fact-checks.
+      query_guidance: Search official fact-check bodies (e.g. PIB, TN Fact Check),
+        the speaker's verified accounts, party/organisation spokespersons, and independent
+        coverage that confirms or contradicts the attributed quote.
+    activates_checks:
+    - quote_or_edit_context_checked
+    - claimed_context_corroborated
+    id: layer2_quote_context
+    transition:
+    - if: continue
+      to: layer3_corroboration
+    type: actions
+  - actions:
+    - action: web_search
+      intent: 'Confirm the claimed source, date, or location directly against a primary
+        source: the official website/social channels of any named body, the original
+        creator/photographer, the issuing authority, or geolocation of the scene.
+        Establish the earliest upload date to test date/recontextualization claims.
+        Confirmation and refutation are equally valid.'
+      query_guidance: Check the official website or verified accounts of any named
+        organization/publication/agency; trace the original uploader or photographer;
+        geolocate landmarks, signs, licence plates, and buildings against Street View/maps;
+        verify signatory or subject identities. Compare the item's earliest confirmed
+        date/place with the claimed one — a recirculated real video is often revealed
+        by an earlier upload or a later-dated event it supposedly precedes.
+    - action: web_search
+      intent: 'Search explicitly for counter-evidence and corroboration: corrections,
+        debunks, official fact-checks, the named entity''s own denial/confirmation,
+        or independent reports that could confirm or contradict the working conclusion.'
+      query_guidance: Look for fact-checks of THIS item, official denials/confirmations,
+        and independent coverage that either matches or breaks the claimed context.
+        For a widely-covered alleged event, note that the complete absence of any
+        credible report is itself a meaningful finding.
+    activates_checks:
+    - claimed_context_corroborated
+    - counterevidence_checked
+    id: layer2_primary_source
+    transition:
+    - if: continue
+      to: layer3_corroboration
+    type: actions
+  - actions:
+    - action: web_search
+      intent: Corroborate the leading finding with at least one additional independent
+        source, resolving any remaining discrepancy between the item's established
+        origin/existence and its claimed context.
+      query_guidance: Seek a second independent confirmation (different outlet, official
+        record, or expert). Confirm that any 'original' or debunk cited is an EXACT
+        match to THIS media, not a similar or partial one. If the true origin cannot
+        be established with an EXACT match, or the item's existence/figure cannot
+        be confirmed or denied by an authoritative source, report the provenance as
+        unverified rather than assuming a false context.
+    activates_checks:
+    - media_origin_established
+    - counterevidence_checked
+    id: layer3_corroboration
+    transition:
+    - if: continue
+      to: layer3_synthesis
+    type: actions
+  - activates_checks: []
+    id: layer3_synthesis
+    transition:
+    - if: continue
+      to: finalize
+    type: synthesis
+  start_node: layer0_origin

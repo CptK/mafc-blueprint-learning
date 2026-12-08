@@ -169,3 +169,82 @@ THRESHOLDS_7 = [
     (5 / 6, Veritas7Label.INTACT_RATHER_CERTAIN),
     (float("inf"), Veritas7Label.INTACT_CERTAIN),
 ]
+
+
+# ---------------------------------------------------------------------------
+# Judge-contract variants for the calibration ablation
+# ---------------------------------------------------------------------------
+# Our default 7-class contract deliberately suppresses confident verdicts to cut
+# direction flips. The VeriTaS baselines use a far more decisive contract, which
+# raises exact-bucket accuracy at the cost of larger errors. To attribute the gap
+# to the contract rather than to the evidence, these variants reproduce the
+# baseline's judge instructions verbatim from
+# ``VeriTaS/eval/baselines/common/{types,prompts}.py``.
+#
+# Selected with the MAFC_JUDGE_CONTRACT env var: "ours" (default), "baseline",
+# or "decisive". Only ``scripts/rejudge_run.py --system current`` reads it, so
+# normal runs are unaffected.
+
+# Verbatim LABEL_SCHEME_7.label_descriptions from the baselines.
+BASELINE_CLASS_DEFINITIONS_7: Mapping[BaseLabel, str] = {
+    Veritas7Label.INTACT_CERTAIN: "The claim is factually accurate with strong, unequivocal evidence",
+    Veritas7Label.INTACT_RATHER_CERTAIN: "The claim appears factually accurate with strong but not fully definitive evidence",
+    Veritas7Label.INTACT_RATHER_UNCERTAIN: "The claim weakly appears factually accurate based on limited evidence",
+    Veritas7Label.UNKNOWN: "Evidence is completely absent or irreconcilably contradictory — use ONLY as a last resort; "
+    "if any directional lean exists (even weak), use the corresponding 'rather uncertain' bin instead",
+    Veritas7Label.COMPROMISED_RATHER_UNCERTAIN: "The claim weakly appears inaccurate or misleading based on limited evidence",
+    Veritas7Label.COMPROMISED_RATHER_CERTAIN: "The claim appears inaccurate or misleading with strong but not fully definitive evidence",
+    Veritas7Label.COMPROMISED_CERTAIN: "The claim is factually inaccurate, misleading, or contains manipulated/miscontextualized "
+    "media with strong, unequivocal evidence",
+}
+
+# Verbatim prompts.format_unknown_warning() for the 7-bin scheme. This is the
+# baseline's entire additional rule set: it carries no confidence anchors, no
+# provenance ceiling, and no referent handling.
+BASELINE_EXTRA_JUDGE_RULES_7 = """IMPORTANT: Reserve UNKNOWN strictly for cases where evidence is completely absent \
+or irreconcilably contradictory after thorough search. Any directional lean — even weak — must map to the \
+corresponding 'rather uncertain' bin, NOT to UNKNOWN. Predicting UNKNOWN when evidence weakly favors one \
+direction is an error."""
+
+# Marker text for the two blocks that drive our hedging, removed to build the
+# "decisive" arm. Kept as constants so a reword upstream fails loudly below.
+_CONFIDENCE_BLOCK_START = "    * Confidence Calibration"
+_CONFIDENCE_BLOCK_END = "    * Claim Date Semantics:"
+_PROVENANCE_CEILING = (
+    """ — in that case the ceiling is "unknown" or
+      "intact (rather uncertain)"; never "intact (rather certain)" or "intact (certain)"."""
+)
+
+
+def _build_decisive_rules_7() -> str:
+    """Our rules minus the anti-certainty policy, plus the baseline's UNKNOWN warning.
+
+    Isolates the confidence policy from the anti-flip machinery (referent rules,
+    provenance requirement, date semantics), which stays in force.
+    """
+    text = EXTRA_JUDGE_RULES_7
+    start, end = text.find(_CONFIDENCE_BLOCK_START), text.find(_CONFIDENCE_BLOCK_END)
+    if start == -1 or end == -1 or end <= start:
+        raise RuntimeError("Confidence Calibration block not found in EXTRA_JUDGE_RULES_7; update the markers.")
+    text = text[:start] + text[end:]
+    if _PROVENANCE_CEILING not in text:
+        raise RuntimeError("Provenance ceiling clause not found in EXTRA_JUDGE_RULES_7; update the marker.")
+    text = text.replace(_PROVENANCE_CEILING, ".")
+    return text + "\n    * " + BASELINE_EXTRA_JUDGE_RULES_7
+
+
+JUDGE_CONTRACTS_7 = {
+    "ours": lambda: (CLASS_DEFINITIONS_7, EXTRA_JUDGE_RULES_7),
+    "baseline": lambda: (BASELINE_CLASS_DEFINITIONS_7, BASELINE_EXTRA_JUDGE_RULES_7),
+    "decisive": lambda: (CLASS_DEFINITIONS_7, _build_decisive_rules_7()),
+}
+
+
+def judge_contract_7() -> tuple[Mapping[BaseLabel, str], str]:
+    """Return (class_definitions, extra_judge_rules) for MAFC_JUDGE_CONTRACT."""
+    import os
+
+    name = os.environ.get("MAFC_JUDGE_CONTRACT", "ours").strip().lower()
+    if name not in JUDGE_CONTRACTS_7:
+        raise ValueError(f"Unknown MAFC_JUDGE_CONTRACT={name!r}. Choose from {sorted(JUDGE_CONTRACTS_7)}.")
+    return JUDGE_CONTRACTS_7[name]()

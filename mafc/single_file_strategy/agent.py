@@ -33,9 +33,11 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from mafc.agents.agent import Agent, AgentResult, format_evidence_block
 from mafc.agents.common import AgentSession
+from mafc.agents.fact_check.agent import dedupe_evidences_for_judge
 from mafc.common.claim import Claim
 from mafc.common.evidence import Evidence
 from mafc.common.logger import logger
+from mafc.common.media_referent import annotate_evidence_referents
 from mafc.common.modeling.message import Message, MessageRole
 from mafc.common.modeling.model import Model
 from mafc.common.modeling.prompt import Prompt
@@ -323,12 +325,14 @@ class StrategyAgent(Agent):
     ) -> None:
         if self.judge_agent is None or not evidences:
             return
-        seen: set[str] = set()
-        deduped: list[Evidence] = []
-        for ev in evidences:
-            if ev.source not in seen:
-                seen.add(ev.source)
-                deduped.append(ev)
+        # Identical evidence preparation to the blueprint pipeline's own finalize step
+        # (see mafc.agents.fact_check.agent._finalize_run). The baseline exists to
+        # isolate the contribution of the blueprint control layer, so anything
+        # downstream of investigation has to be held fixed across the two arms. Keying
+        # the dedup on source alone, and skipping the referent join, silently handed
+        # the judge a weaker evidence set here than it gets there.
+        deduped = dedupe_evidences_for_judge(evidences)
+        annotate_evidence_referents(claim, deduped)
         judge_session = AgentSession(
             id=f"{session.id}:judge",
             goal=Prompt(text="Judge the claim using accepted evidence."),

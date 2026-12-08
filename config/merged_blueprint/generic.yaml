@@ -1,0 +1,1290 @@
+name: generic
+description: Merged strategy tree consolidating multiple blueprints.
+entry_conditions:
+  all: []
+  any:
+  - feature: has_claim_text
+    op: ==
+    value: true
+  - feature: claim_has_author
+    op: ==
+    value: true
+  - feature: claim_has_origin
+    op: ==
+    value: true
+  - feature: has_image
+    op: ==
+    value: true
+  - feature: has_video
+    op: ==
+    value: true
+  - feature: is_multimodal
+    op: ==
+    value: true
+  - feature: has_url
+    op: ==
+    value: true
+  - feature: claim_has_date_metadata
+    op: ==
+    value: true
+  - feature: claim_has_meta_info
+    op: ==
+    value: true
+  - feature: has_video
+    op: ==
+    value: false
+  - feature: has_image
+    op: ==
+    value: false
+selector_hints:
+  positive:
+    features: []
+    examples: []
+  negative:
+    features: []
+    examples: []
+policy_constraints:
+  allowed_actions:
+  - web_search
+  - media
+  max_iterations: 6
+  require_counterevidence_search: true
+required_checks: []
+verification_graph:
+  start_node: router
+  nodes:
+  - id: router
+    type: synthesis
+    transition:
+    - if: 'Verifies content attributed to a NAMED person, outlet, or organization
+        — quotes, news cards, published reports, and viral clips/photos of a specific
+        public figure — by locating the original news-card/interview/report source,
+        verifying exact wording, and confirming the depicted person''s identity and
+        setting. Applies when NO segment-vs-full-original recording comparison is
+        needed; unlike branch [3] it locates the original source and identifies the
+        depicted individual rather than comparing an extracted clip segment against
+        a complete original recording. Typical claims: Politician X said Y in a 2023
+        interview. | Newspaper Z published an article claiming W.'
+      to: attribution_source_and_media_context/layer0_locate_source
+    - if: 'Verifies TEXT-ONLY factual assertions with NO attached media, NO numeric/statistical
+        content, and NO health/scientific or online-offer focus: attributed events,
+        official actions, signed laws/orders, and institutional declarations. Unlike
+        branch [10] it handles non-numeric factual assertions, and unlike branch [7]
+        it excludes health/biology/efficacy claims. Typical claims: Official X signed
+        an order/law doing Y. | Institution Z declared/denounced W.'
+      to: documentary_claim_verification/layer0_primary_source
+    - if: 'Verifies viral SCREENSHOTS and captured document-media — images of official
+        announcements, poll graphics, notices, cards — and URL-linked online-origin
+        claims (with no fraud/offer focus), by locating the original artifact and
+        comparing to claimed context. Unlike branch [5] it targets static document/screenshot/poll
+        artifacts and URL-carried posts rather than geolocating live-scene footage;
+        unlike branch [6] the URL is a claim''s source, not a fraudulent offer to
+        assess. Typical claims: This screenshot shows an official announcement or
+        poll from organization Z. | A viral online post at this URL claims phenomenon
+        P is happening.'
+      to: viral_media_context_and_authenticity/layer0_origin
+    - if: 'Verifies claims where a specific STATEMENT/QUOTE or OFFICIAL-RECORD is
+        attached to media and the core task is segment-against-full-original comparison:
+        spliced/out-of-context clips, quote timestamps, and policy/spending/official-record
+        assertions carried by a clip. Unlike branch [0] it compares the extracted
+        segment to the complete original recording and checks official jurisdiction
+        records rather than locating a news-card source or identifying a depicted
+        face. Typical claims: A short clip is said to show official V calling for
+        a leader to resign, allegedly cut from a longer speech. | A spliced audio/video
+        is claimed to show politician W making an inflammatory statement.'
+      to: context_origin_and_statement_verification/layer0_origin
+    - if: 'Verifies image/video claims whose core question is whether the media is
+        AI-GENERATED, DEEPFAKED, or DIGITALLY MANIPULATED, using detection tools and
+        visual analysis. Unlike branch [5] it centers on synthetic-generation/manipulation
+        likelihood rather than establishing the real date, location, or identity of
+        authentic footage; excludes claims that also require verifying an embedded
+        statistic or institutional position (branch [9]). Typical claims: This viral
+        video is claimed to be an AI-generated deepfake of public figure X. | This
+        photo appears digitally altered/composited to add object Y.'
+      to: media_authenticity_and_context/layer0_origin
+    - if: 'Verifies image/video claims whose core question is authentic footage''s
+        true DATE, LOCATION, and depicted IDENTITY versus the claimed context (misdated
+        or relocated footage, is-this-really-person-X). Unlike branch [4] it centers
+        on provenance/geolocation of genuine media rather than AI-generation likelihood;
+        unlike branch [2] it handles live-scene footage rather than screenshots of
+        documents/announcements/polls; excludes claims also requiring an embedded
+        statistic check (branch [9]). Typical claims: This video shows footage filmed
+        during a recent earthquake in region R. | This photo was taken at protest
+        Y on date D.'
+      to: media_provenance_context/layer0_provenance
+    - if: 'Verifies claims about online OFFERS, promotions, recruitment/fundraising
+        drives, subsidy schemes, investment platforms, or vendor prices, and whether
+        such an offer is genuine or fraudulent, by analyzing the destination link/domain,
+        registration records, and official-channel confirmation. Unlike branch [8]
+        it centers on link/domain provenance and financial-offer legitimacy rather
+        than classifying a viral item as authentic news/satire/prank/novelty. Typical
+        claims: A viral post gives a registration link for a government cash bonus
+        to all women. | An ad claims a celebrity got rich on an investment platform;
+        the link leads to a lookalike news site.'
+      to: online_scam_offer_verification/layer0_offer_and_link
+    - if: 'Verifies TEXT-ONLY claims about health, medicine, biology, drug/remedy
+        efficacy, and scientific mechanisms (no attached media, no offer focus) by
+        consulting peer-reviewed literature, health/regulatory bodies, and experts.
+        Unlike branch [10] it handles causal/efficacy and biological-mechanism assertions
+        rather than economic/official numeric figures. Typical claims: A home remedy
+        of ingredient X cures disease Y within N days. | Drug Z is an effective treatment
+        for cancer.'
+      to: scientific_medical_claim/layer0_scope
+    - if: 'Verifies viral claims about GOVERNMENT SCHEMES/BENEFITS (their existence),
+        novelty/creature/object sightings, pranks, and satire-vs-real content, whose
+        key task is CLASSIFYING THE SOURCE NATURE (authentic news / satire / prank
+        / novelty item) against official records. Unlike branch [0] it determines
+        whether a viral item is a real announcement, hoax, satire, or novelty rather
+        than verifying a quote attributed to a named person; unlike branch [6] it
+        assesses whether a scheme exists, not the legitimacy of a payment/registration
+        link. Typical claims: A social media post says the government launched a new
+        scheme/benefit called X (verifying it exists, not a payment link). | An image
+        is said to show creature/object X at location Y.'
+      to: viral_claim_origin_and_authority_verification/layer0_origin
+    - if: 'Verifies MIXED claims that pair attached media with a numeric, scientific,
+        weather, or institutional factual assertion, running a dual track: media origin/manipulation
+        screening AND primary-source/dataset checking. Selected only when the claim
+        SIMULTANEOUSLY requires media forensics and verification of an embedded statistic,
+        report figure, or organizational-position assertion — unlike the single-axis
+        media branches [4] and [5] which involve no embedded factual/numeric assertion.
+        Typical claims: This image is presented as proof that institute W''s report
+        shows metric M reached a record value. | This chart/photo is used to claim
+        organization Z supports/opposes policy P.'
+      to: origin_source_and_manipulation_verification/layer0_scope
+    - if: 'Verifies TEXT-ONLY NUMERIC and statistical claims (no attached media) —
+        economic indicators, official statistics, study effect sizes, prices, and
+        forecasts — by retrieving authoritative datasets and checking definitions,
+        methodology, and framing. Unlike branch [7] it handles quantitative figures
+        and their interpretation rather than biological/medical efficacy or mechanism.
+        Typical claims: Country X''s GDP grew by N% in Q2 2025, its fastest in four
+        years. | In 2023 the temporary employment rate was N%, above the EU average.'
+      to: statistical_claim_verification/layer0_source
+    - if: 'Take this branch only if none of the other branches fits: General-purpose
+        fact-checking strategy for arbitrary multimodal claims. Typical claims: A
+        politician said X happened in 2024. | This image shows a protest in Athens.'
+      to: generic/layer0_scope
+    checks: []
+  - id: generic/layer0_scope
+    type: actions
+    actions:
+    - action: web_search
+      intent: establish the core factual context and locate likely primary sources
+      query_guidance: null
+    - action: media
+      intent: investigate any attached media for authenticity, origin, or context
+      query_guidance: null
+    transition:
+    - if: continue
+      to: generic/layer1_expand
+    checks:
+    - id: core_claim_checked
+      description: The main factual content of the claim was investigated.
+    - id: counterevidence_checked
+      description: Counterevidence or contradiction search was attempted when relevant.
+  - id: generic/layer1_expand
+    type: synthesis
+    transition:
+    - if: core claim is already verified or refuted with sufficient evidence
+      to: finalize
+    - if: evidence is insufficient, contradictory, or key aspects of the claim remain
+        uninvestigated
+      to: generic/layer2_deepen
+    checks: []
+  - id: generic/layer2_deepen
+    type: actions
+    actions:
+    - action: web_search
+      intent: follow up on open questions identified in the first synthesis
+      query_guidance: address the specific aspects of the claim that were unresolved
+        or weakly sourced
+    - action: web_search
+      intent: search explicitly for counter-evidence and contradictions to the claim
+      query_guidance: look for corrections, fact-checks, or sources that contradict
+        the evidence found so far
+    transition:
+    - if: continue
+      to: generic/layer2_synthesis
+    checks: []
+  - id: generic/layer2_synthesis
+    type: synthesis
+    transition:
+    - if: continue
+      to: finalize
+    checks: []
+  - id: attribution_source_and_media_context/layer0_locate_source
+    type: actions
+    actions:
+    - action: web_search
+      intent: Locate the original source of the attributed statement or media and
+        see where the viral version is spreading.
+      query_guidance: Search the quote or media description with the named person,
+        organization, and date; seek primary sources like transcripts, official pages,
+        or original uploads, noting whether the attributed party actually said or
+        published it.
+    - action: media
+      intent: Trace any attached image, video frame, or news card to its original
+        publisher and true origin.
+      query_guidance: Run reverse-image search on frames or screenshots; count only
+        EXACT matches as evidence about this media, ignoring lookalikes or debunks
+        of other clips.
+    transition:
+    - if: continue
+      to: attribution_source_and_media_context/layer1_synthesis
+    checks:
+    - id: original_source_located
+      description: The original source of the attributed statement, report, or media
+        (press conference, interview, official report, publication, broadcast, or
+        original upload) was located, or its absence was established after a thorough
+        search.
+    - id: exact_wording_or_content_verified
+      description: The exact wording attributed to the person/organization, or what
+        is actually shown in the media, was compared against the primary source, official
+        transcript, or original recording. A confirmed match is as valid a finding
+        as a mismatch, alteration, or fabrication.
+    - id: media_authenticity_assessed
+      description: For any attached image/video, whether it is authentic, digitally
+        manipulated, or AI-generated was assessed (visual artifacts, AI-detector tools,
+        official/original versions). A reverse-image or 'original' result counts as
+        evidence about THIS media only if it is an EXACT match (same frames/image);
+        PARTIAL/lookalike matches and debunks of other media of the same event do
+        not. If authenticity cannot be established, it is reported as unverified rather
+        than assumed manipulated.
+    - id: depicted_identity_and_setting_verified
+      description: When the claim asserts who is depicted, or where/when the media
+        was captured, the true identity of the depicted person and the real time and
+        place of the media were checked (official rosters, reverse-image search, geolocation,
+        upload dates). A match to the claimed identity/setting is as valid a finding
+        as a mismatch.
+    - id: context_verified
+      description: The surrounding context of the statement or media (hypothetical
+        framing, ironic/joke tone, procedural setting, time period, original event,
+        or document section) was examined to determine whether the claimed meaning
+        matches the original context.
+    - id: direct_or_official_corroboration
+      description: When no primary record could confirm or deny the claim, the attributed
+        party, depicted subject, a relevant official body, or authoritative records
+        were consulted; otherwise the point was reported as unverified.
+  - id: attribution_source_and_media_context/layer1_synthesis
+    type: synthesis
+    transition:
+    - if: the original source has been located and the wording/content, media authenticity,
+        identity/setting, and context are already fully confirmed or refuted
+      to: finalize
+    - if: a source or media origin was found but the exact wording, content, or its
+        context still needs verification
+      to: attribution_source_and_media_context/layer2_verify_content_context
+    - if: the claim asserts who or what is depicted or where/when media was captured,
+        or the attached media may be manipulated or AI-generated, and this still needs
+        checking
+      to: attribution_source_and_media_context/layer2b_media_and_identity
+    - if: no primary record could be found and the claim may only be confirmable or
+        refutable by contacting the attributed party, depicted subject, or an official
+        body
+      to: attribution_source_and_media_context/layer3_corroborate
+    checks: []
+  - id: attribution_source_and_media_context/layer2_verify_content_context
+    type: actions
+    actions:
+    - action: web_search
+      intent: verify the exact wording and content against the primary source and
+        its full context
+      query_guidance: Compare the claimed quote or content word-for-word with the
+        original transcript, report, or publication, and check surrounding context
+        for hypotheticals, irony, timeframe, or setting.
+    - action: media
+      intent: review the full original clip or document section to confirm what was
+        actually said or shown
+      query_guidance: Locate the full original video or document at the relevant timestamp
+        or page rather than the trimmed viral fragment, to confirm wording and context
+        in situ.
+    transition:
+    - if: continue
+      to: attribution_source_and_media_context/layer2_synthesis
+    checks: []
+  - id: attribution_source_and_media_context/layer2_synthesis
+    type: synthesis
+    transition:
+    - if: wording/content, media authenticity, identity/setting, and context are now
+        resolved with sufficient evidence
+      to: finalize
+    - if: the primary record is inconclusive and direct confirmation from the attributed
+        party, depicted subject, or official records is needed
+      to: attribution_source_and_media_context/layer3_corroborate
+    checks: []
+  - id: attribution_source_and_media_context/layer3_corroborate
+    type: actions
+    actions:
+    - action: web_search
+      intent: Seek direct confirmation or denial from the attributed party, depicted
+        subject, or a relevant official body.
+      query_guidance: Search for official statements, press-office or organizational
+        confirmations, and direct replies from the attributed party or subject.
+    - action: web_search
+      intent: Verify the claim against authoritative primary records.
+      query_guidance: Look for official transcripts, legal texts, organizational rosters,
+        or constitutions confirming the attribution, identity, or event.
+    - action: web_search
+      intent: Find independent corrections, debunks, or fact-checks on both sides.
+      query_guidance: Search reputable fact-checkers and news outlets for reporting
+        that confirms or refutes the claim; treat as unverified if inconclusive.
+    transition:
+    - if: continue
+      to: attribution_source_and_media_context/layer3_synthesis
+    checks: []
+  - id: attribution_source_and_media_context/layer3_synthesis
+    type: synthesis
+    transition:
+    - if: continue
+      to: finalize
+    checks: []
+  - id: attribution_source_and_media_context/layer2b_media_and_identity
+    type: actions
+    actions:
+    - action: media
+      intent: Determine whether the media is authentic, manipulated, or AI-generated
+        and confirm the true identity, place, and time depicted.
+      query_guidance: Inspect for manipulation/AI artifacts and run detection tools;
+        reverse-image search to verify identity and geolocate background landmarks;
+        compare upload date to claimed event date. Report matches, mismatches, or
+        unverified equally.
+    - action: web_search
+      intent: Cross-reference the depicted event, person, or media with independent
+        reports, official sources, and prior fact-checks to establish the true who/where/when.
+      query_guidance: Search news archives, official statements/rosters, and existing
+        debunks confirming or denying the claim. Treat partial or lookalike matches
+        as non-evidence for this specific media.
+    transition:
+    - if: continue
+      to: attribution_source_and_media_context/layer2_synthesis
+    checks: []
+  - id: documentary_claim_verification/layer0_primary_source
+    type: actions
+    actions:
+    - action: web_search
+      intent: locate the authoritative primary source that confirms or refutes the
+        claim, or establishes no such record exists
+      query_guidance: Search official registers, government and agency sites, law
+        texts, statistical offices, and court records for the specific figures, dates,
+        names, or actions asserted; treat a confirmed match, a confirmed absence,
+        or an inability to locate the record as equally valid findings.
+    - action: web_search
+      intent: trace the claim to its earliest source and assess the reliability of
+        who first made it
+      query_guidance: Use exact phrasing to find the original post, article, or broadcast;
+        identify the originating outlet or person and note its track record without
+        prejudging the verdict.
+    transition:
+    - if: continue
+      to: documentary_claim_verification/layer0_synthesis
+    checks:
+    - id: primary_source_located
+      description: The authoritative primary source for the claim (official register,
+        law text, election/statistical body, parliamentary transcript, court/agency
+        record) was located and read, or its absence was confirmed.
+    - id: claim_provenance_traced
+      description: The origin of the claim (original poster, article, video, or document)
+        was identified and its reliability assessed.
+    - id: attribution_or_quote_verified
+      description: Any attributed statement, quote, or document cited by the claim
+        was checked against the full original context — an accurate match is as valid
+        as a mismatch.
+    - id: corroboration_or_contradiction_checked
+      description: Independent sources were checked to corroborate or contradict the
+        core factual content, including corrections and fact-checks.
+  - id: documentary_claim_verification/layer0_synthesis
+    type: synthesis
+    transition:
+    - if: the primary source clearly confirms or refutes the core claim and no attribution
+        or media element remains to verify
+      to: finalize
+    - if: the claim attributes a specific quote, statement, document, or media artifact
+        that still needs verification, or the primary source is ambiguous or not yet
+        located
+      to: documentary_claim_verification/layer1_attribution
+    checks: []
+  - id: documentary_claim_verification/layer1_attribution
+    type: actions
+    actions:
+    - action: web_search
+      intent: verify any attributed quote, statement, or cited document against its
+        full original context
+      query_guidance: Find the complete transcript, official text, or full recording;
+        confirm whether the attribution, wording, and scope match the source. Accurate
+        attribution is as valid a finding as distortion.
+    - action: media
+      intent: establish the true origin of any attached image, video, or document
+        and whether it genuinely supports the claim
+      query_guidance: Check provenance and manipulation signs via reverse search;
+        only EXACT matches count as evidence about this item. Lookalikes or debunks
+        of other media don't apply; report unverified if origin is unclear.
+    transition:
+    - if: continue
+      to: documentary_claim_verification/layer1_synthesis
+    checks: []
+  - id: documentary_claim_verification/layer1_synthesis
+    type: synthesis
+    transition:
+    - if: evidence is now consistent and sufficient to reach a verdict
+      to: finalize
+    - if: evidence is insufficient, contradictory, or lacks independent corroboration
+      to: documentary_claim_verification/layer2_corroborate
+    checks: []
+  - id: documentary_claim_verification/layer2_corroborate
+    type: actions
+    actions:
+    - action: web_search
+      intent: corroborate findings with independent reputable sources
+      query_guidance: Seek independent reporting, official confirmations, or expert/institutional
+        statements supporting the current picture; note degree of independent agreement.
+    - action: web_search
+      intent: surface contradictions, corrections, and fact-checks
+      query_guidance: Look for reputable sources disputing or nuancing the evidence,
+        including partial-truth or context caveats; treat absence of credible contradiction
+        as a valid finding.
+    transition:
+    - if: continue
+      to: documentary_claim_verification/layer2_synthesis
+    checks: []
+  - id: documentary_claim_verification/layer2_synthesis
+    type: synthesis
+    transition:
+    - if: continue
+      to: finalize
+    checks: []
+  - id: viral_media_context_and_authenticity/layer0_origin
+    type: actions
+    actions:
+    - action: media
+      intent: Establish the true origin and earliest appearance of the attached media
+        via reverse-image/keyframe search.
+      query_guidance: Run reverse-image search on distinctive keyframes; check watermarks,
+        logos, and account identifiers. Treat only EXACT matches as identifying this
+        media; mark PARTIAL matches inconclusive and record unverified if no origin
+        found.
+    - action: web_search
+      intent: Establish the claim's factual context and locate authoritative primary
+        sources.
+      query_guidance: Search the event, speaker, or organization with precise keywords
+        in the claim's language; seek original broadcasts, press releases, or verified
+        accounts. Both confirming and disconfirming primary sources are valid.
+    transition:
+    - if: continue
+      to: viral_media_context_and_authenticity/layer1_synthesis
+    checks:
+    - id: original_source_located
+      description: The original/earliest source of the media or claim was searched
+        for. A located original enables comparison; if none can be found, this is
+        reported as unverified rather than assumed fake.
+    - id: context_comparison
+      description: The actual content/context of the located original was compared
+        to the claimed content/context. Record whether it is a MATCH, a MISMATCH,
+        or unverifiable.
+    - id: media_authenticity_assessment
+      description: Where synthetic generation, editing, or fabrication is alleged,
+        the media was assessed (AI-detection tools, visual/audio anomaly analysis,
+        self-labeling checks). A result indicating authentic media is as valid as
+        one indicating manipulation.
+    - id: authoritative_source_check
+      description: Authoritative sources were consulted where relevant (official records,
+        the named organization/person, subject-matter experts, or established fact-check
+        units) to confirm or refute the claim.
+    - id: exact_match_discipline
+      description: Any reverse-image/keyframe match, prior fact-check, or 'original'
+        was assessed as evidence about THIS media only if it is an EXACT match (same
+        frames/image); PARTIAL/lookalike matches and debunks of other media of the
+        same event were not treated as evidence about this media.
+  - id: viral_media_context_and_authenticity/layer1_synthesis
+    type: synthesis
+    transition:
+    - if: the original source is located, the claimed context is clearly a MATCH or
+        MISMATCH, and no authenticity or corroboration questions remain open
+      to: finalize
+    - if: the origin or context is still unresolved, synthetic generation/editing
+        is alleged, or authoritative confirmation is still needed
+      to: viral_media_context_and_authenticity/layer2_authenticity
+    checks: []
+  - id: viral_media_context_and_authenticity/layer2_authenticity
+    type: actions
+    actions:
+    - action: media
+      intent: Determine whether the media is authentic, edited, or synthetically generated.
+      query_guidance: Inspect for visual/audio anomalies (lip-sync, glitches, altered
+        text/logos), run AI-detection tools where relevant, check creator self-labeling,
+        and compare against the original for selective editing or stitching.
+    - action: web_search
+      intent: Compare the claimed content and context against the located original
+        source.
+      query_guidance: Locate and review the full original, verify true wording, timing,
+        dates, and setting, and note any out-of-context or misquoted usage.
+    transition:
+    - if: continue
+      to: viral_media_context_and_authenticity/layer2_synthesis
+    checks: []
+  - id: viral_media_context_and_authenticity/layer2_synthesis
+    type: synthesis
+    transition:
+    - if: authoritative confirmation or refutation is already established and no material
+        question remains
+      to: finalize
+    - if: authoritative sources, official records, or expert/organization confirmation
+        are still needed to settle the claim
+      to: viral_media_context_and_authenticity/layer3_corroboration
+    checks: []
+  - id: viral_media_context_and_authenticity/layer3_corroboration
+    type: actions
+    actions:
+    - action: web_search
+      intent: Seek authoritative corroboration and contradiction from official sources,
+        the named parties, experts, and prior fact-checks of this exact claim.
+      query_guidance: Search official/government fact-check channels, the named person's
+        or organization's verified accounts, and reputable expert sources; deliberately
+        look for both confirming and contradicting evidence.
+    - action: web_search
+      intent: Verify supporting details like dates, timelines, official naming, and
+        whether any alleged announcement is procedurally plausible.
+      query_guidance: Cross-check dates against known timelines and confirm whether
+        alleged official actions match the body's actual rules and publication practices.
+    transition:
+    - if: continue
+      to: viral_media_context_and_authenticity/layer3_synthesis
+    checks: []
+  - id: viral_media_context_and_authenticity/layer3_synthesis
+    type: synthesis
+    transition:
+    - if: continue
+      to: finalize
+    checks: []
+  - id: context_origin_and_statement_verification/layer0_origin
+    type: actions
+    actions:
+    - action: media
+      intent: Trace the true origin and earliest appearance of any attached media
+        to verify its claimed context.
+      query_guidance: Run reverse-image or keyframe searches; note logos, watermarks,
+        text, and landmarks; record only EXACT matches as evidence of origin.
+    - action: web_search
+      intent: Establish the factual context and locate the primary source describing
+        the true event, statement, or policy.
+      query_guidance: Search in the claim's and local language; find original recordings,
+        official transcripts, agency records, or authoritative news using distinctive
+        phrases and identifiers.
+    transition:
+    - if: continue
+      to: context_origin_and_statement_verification/layer1_context
+    checks:
+    - id: media_or_source_origin_established
+      description: The true earliest origin of the media (via reverse-image/keyframe
+        search) or of the asserted statement/policy/document (via primary/official
+        records or the full original recording) was located, or the step was reported
+        as unverified if it could not be established. Only an EXACT match to THIS
+        media counts as its origin; PARTIAL or lookalike matches, or debunks of other
+        footage of the same event, do not.
+    - id: true_date_and_location_established
+      description: The actual date and location/context of the media or event was
+        determined from the located origin and corroborating sources, or reported
+        as unverified.
+    - id: statement_segment_verified_against_full_original
+      description: For quote/statement claims, the attributed wording was located
+        in the FULL original recording or authoritative transcript, and the exact
+        segment/timestamp was checked for splicing, omitted qualifiers, or a different
+        addressee/topic. A finding that the quote is accurately represented is as
+        valid as finding it is spliced or out of context. If no original could be
+        located, report as unverified. (Mark UNCHECKED/UNCLEAR for pure media-recontextualization
+        claims with no attributed statement.)
+    - id: official_record_or_jurisdiction_verified
+      description: For claims about policies, laws, documents, spending, or institutional
+        authority, the relevant primary/official record was checked for exact dates,
+        wording, jurisdiction, and the authority's actual powers, or reported as unverified.
+        (Mark UNCHECKED/UNCLEAR when the claim involves no official record.)
+    - id: claimed_vs_true_context_compared
+      description: The claimed origin/date/location/context/attribution was compared
+        against the established true context. A MATCH (claim is accurate) is as valid
+        a finding as a MISMATCH (claim recontextualizes or misattributes).
+    - id: corroboration_and_counterevidence_checked
+      description: Findings were corroborated across at least two independent sources
+        (news, official records, or direct confirmation/denial from the relevant person
+        or institution) and a search for contradicting evidence, including evidence
+        that would support the claim as stated, was attempted.
+  - id: context_origin_and_statement_verification/layer1_context
+    type: synthesis
+    transition:
+    - if: the true origin, date, and location/context (or the full original statement/record)
+        are clearly established and can already be compared to the claim with sufficient
+        corroboration
+      to: context_origin_and_statement_verification/layer3_corroborate
+    - if: origin is found but the exact date, location, quote wording/context, or
+        official-record detail is still unresolved or weakly sourced
+      to: context_origin_and_statement_verification/layer2_deepen
+    checks: []
+  - id: context_origin_and_statement_verification/layer3_corroborate
+    type: actions
+    actions:
+    - action: web_search
+      intent: Corroborate findings with a second independent source while actively
+        searching for evidence that contradicts them or supports the claim.
+      query_guidance: Seek independent news reports and authoritative reporting; include
+        terms for both confirmation and rebuttal, plus fact-checks and corrections
+        specific to this claim.
+    - action: web_search
+      intent: Obtain direct confirmation or denial from the relevant person, institution,
+        or subject-matter expert.
+      query_guidance: Search for official statements, press releases, spokesperson
+        comments, or the speaker's own clarification; consult named experts on jurisdiction
+        or authenticity.
+    transition:
+    - if: continue
+      to: context_origin_and_statement_verification/layer3_synthesis
+    checks: []
+  - id: context_origin_and_statement_verification/layer3_synthesis
+    type: synthesis
+    transition:
+    - if: continue
+      to: finalize
+    checks: []
+  - id: context_origin_and_statement_verification/layer2_deepen
+    type: actions
+    actions:
+    - action: web_search
+      intent: Verify the true date, location, identities, and original context, and
+        confirm the exact wording and source for any quote, policy, law, or document
+        claim against primary records.
+      query_guidance: Cross-reference earliest upload dates, official event dates,
+        and geolocation cues; compare viral quotes to full original transcripts/recordings
+        for splicing or omitted context; check official records for exact wording,
+        jurisdiction, and dates. Report unresolved points as unverified.
+    - action: media
+      intent: Trace the media's origin and assess authenticity when the source is
+        not yet established.
+      query_guidance: Run reverse-image searches on multiple keyframes, crops, and
+        enhanced versions; note the earliest existing copy and its timestamp; inspect
+        for manipulation artifacts and read embedded text or watermarks revealing
+        original source or date.
+    transition:
+    - if: continue
+      to: context_origin_and_statement_verification/layer3_corroborate
+    checks: []
+  - id: media_authenticity_and_context/layer0_origin
+    type: actions
+    actions:
+    - action: media
+      intent: Trace the earliest original version of this exact media via reverse-image/keyframe
+        search to establish its true origin.
+      query_guidance: Reverse-search the image or distinctive keyframes; prefer earliest,
+        highest-resolution, uncropped versions revealing watermarks or attribution.
+        Mark matches EXACT vs PARTIAL and count only EXACT as evidence about this
+        media.
+    - action: web_search
+      intent: Establish the factual context of the claim and locate primary or official
+        sources for the depicted event, person, or object.
+      query_guidance: Search credible news, official statements, and primary records;
+        note confirming and disconfirming coverage, and record absence of reporting
+        as a finding.
+    transition:
+    - if: continue
+      to: media_authenticity_and_context/layer1_synthesis
+    checks:
+    - id: media_origin_established
+      description: The true origin of the media (earliest/original posting, creator,
+        or source) was investigated. Report as unverified if the origin cannot be
+        established rather than assuming fabrication.
+    - id: ai_generation_assessed
+      description: Whether the media is AI-generated or manipulated was assessed via
+        detection tools and/or visual-anomaly analysis. 'Authentic' is a valid finding;
+        note detector confidence and any watermark or metadata evidence.
+    - id: context_attribution_compared
+      description: The media's true context, date, and attribution were compared against
+        the claimed context. A MATCH confirming the claim is as valid as a MISMATCH.
+    - id: corroboration_checked
+      description: Credible independent reporting or official records were sought
+        both for and against the claim; note whether corroboration was found or absent.
+  - id: media_authenticity_and_context/layer1_synthesis
+    type: synthesis
+    transition:
+    - if: origin and context are already clearly established and consistent, confirming
+        or refuting the claim with sufficient evidence
+      to: finalize
+    - if: origin, authenticity, or claimed context remain unresolved, contradictory,
+        or weakly sourced
+      to: media_authenticity_and_context/layer2_authenticity
+    checks: []
+  - id: media_authenticity_and_context/layer2_authenticity
+    type: actions
+    actions:
+    - action: media
+      intent: Determine whether the media is AI-generated or manipulated by combining
+        detection tools with visual-anomaly analysis.
+      query_guidance: Run AI-detection tools and record confidence scores; inspect
+        for watermarks, rendering artifacts, nonsensical text, and inconsistent lighting
+        or physics. Authentic and synthetic results are equally valid.
+    - action: web_search
+      intent: Trace the originating source and verify the claimed attribution, date,
+        and context against primary records.
+      query_guidance: Identify the first-sharing account or publisher and its nature,
+        then check official channels or records for the depicted person or event to
+        confirm dates, quotes, and context.
+    transition:
+    - if: continue
+      to: media_authenticity_and_context/layer2_synthesis
+    checks: []
+  - id: media_authenticity_and_context/layer2_synthesis
+    type: synthesis
+    transition:
+    - if: the claim is now confirmed or refuted with consistent, sufficiently corroborated
+        evidence
+      to: finalize
+    - if: key questions about authenticity, origin, attribution, or corroboration
+        remain open
+      to: media_authenticity_and_context/layer3_corroborate
+    checks: []
+  - id: media_authenticity_and_context/layer3_corroborate
+    type: actions
+    actions:
+    - action: web_search
+      intent: Find independent corroboration or counter-evidence for the claim from
+        authoritative sources and prior fact-checks.
+      query_guidance: Search official records, expert statements, advisories, and
+        existing fact-checks; confirm any debunk concerns this exact item and note
+        if corroboration is absent.
+    transition:
+    - if: continue
+      to: finalize
+    checks: []
+  - id: media_provenance_context/layer0_provenance
+    type: actions
+    actions:
+    - action: media
+      intent: Trace the media's true origin via reverse-image/keyframe search to find
+        its earliest appearance and originally-stated context, and inspect it for
+        signs of editing or AI-generation.
+      query_guidance: Extract multiple keyframes; find the oldest upload, original
+        publisher, and original caption. Distinguish EXACT matches (evidence) from
+        similar ones, and check for splicing, mirroring, rendering artifacts, or AI
+        signatures.
+    - action: web_search
+      intent: Establish the core factual context of the claim and locate primary or
+        official sources for the asserted event, person, date, or place.
+      query_guidance: Search the specific names, dates, places and events in the claim,
+        prioritizing official records, primary reporting, and authoritative institutions.
+    transition:
+    - if: continue
+      to: media_provenance_context/layer1_synthesis
+    checks:
+    - id: media_origin_identified
+      description: The earliest / original source of the attached media was located
+        via reverse-image or keyframe search, or the attempt was documented. Report
+        as unverified if no origin can be established — do not assume a failure mode.
+    - id: exact_match_discipline
+      description: 'Any reverse-image match, prior fact-check, or ''original'' was
+        confirmed to be THIS media (an EXACT match: same frames/image) before being
+        used as evidence. PARTIAL matches, stock lookalikes, and debunks of other
+        media of the same event were not treated as evidence about this media.'
+    - id: claimed_vs_true_context_compared
+      description: The media's established true origin, date and location were compared
+        against the context asserted in the claim. A MATCH (claim is accurate) and
+        a MISMATCH (media is miscontextualized) are both valid, expected findings.
+    - id: date_location_identity_verified
+      description: Where the claim asserts a specific date, location, or person's
+        identity, this was verified against primary or official sources. Verification
+        confirming the claim counts equally with verification contradicting it.
+    - id: synthetic_or_manipulation_checked
+      description: The media was inspected for signs of AI-generation, editing, mirroring,
+        or splicing when relevant. Absence of manipulation is a valid finding.
+  - id: media_provenance_context/layer1_synthesis
+    type: synthesis
+    transition:
+    - if: the media's true origin, date and location are established and clearly match
+        or clearly contradict the claimed context with sufficient EXACT-match evidence
+      to: finalize
+    - if: origin is established but the claimed context, date, location, or identity
+        still needs confirmation against primary sources, or matches so far are only
+        PARTIAL
+      to: media_provenance_context/layer2_context
+    - if: origin could not be established and requires authoritative confirmation
+        (official body, event organizer, media creator, or subject-matter expert)
+      to: media_provenance_context/layer3_corroborate
+    checks: []
+  - id: media_provenance_context/layer2_context
+    type: actions
+    actions:
+    - action: web_search
+      intent: Establish the true date, location and identity behind the media and
+        compare it against the claim.
+      query_guidance: Cross-reference landmarks, signage, clothing, event dates and
+        named individuals with primary reporting, official photos, maps and archives
+        to anchor geolocation and timeline.
+    - action: web_search
+      intent: Find prior fact-checks, corrections or contradicting accounts that pertain
+        to this exact media.
+      query_guidance: Search for debunks and corrections, then confirm they reference
+        the same frames rather than similar footage of the same event.
+    transition:
+    - if: continue
+      to: media_provenance_context/layer3_corroborate
+    checks: []
+  - id: media_provenance_context/layer3_corroborate
+    type: actions
+    actions:
+    - action: web_search
+      intent: Corroborate the claim with authoritative or primary sources and note
+        if none can be found.
+      query_guidance: Search official sites, records, statements from named authorities,
+        the original creator, and domain experts; flag as unverified when no reliable
+        source exists.
+    transition:
+    - if: continue
+      to: media_provenance_context/layer_final_synthesis
+    checks: []
+  - id: media_provenance_context/layer_final_synthesis
+    type: synthesis
+    transition:
+    - if: continue
+      to: finalize
+    checks: []
+  - id: online_scam_offer_verification/layer0_offer_and_link
+    type: actions
+    actions:
+    - action: web_search
+      intent: Identify the specific offer/promotion and trace where its link, URL,
+        redirect, or QR code actually leads to verify whether the destination is the
+        organisation's genuine official domain.
+      query_guidance: Search the offer text, brand/platform name, and any link; follow
+        shortened URLs to their final destination and compare against the known official
+        domain.
+    - action: media
+      intent: Investigate the origin and context of any accompanying image, screenshot,
+        or video, checking for reuse, manipulation, or AI generation.
+      query_guidance: Run reverse image search and count only EXACT matches; check
+        video for manipulation. Report as unverified if origin cannot be established.
+    transition:
+    - if: continue
+      to: online_scam_offer_verification/layer1_provenance_synthesis
+    checks:
+    - id: link_destination_analyzed
+      description: The actual destination of any link/URL/QR/redirect in the claim
+        was traced and its domain identified (or the absence of a link was noted).
+        A destination on the genuine organisation's official domain is as valid a
+        finding as a redirect to an unrelated or phishing domain.
+    - id: domain_and_page_provenance
+      description: Registration/creation data for the destination domain and any hosting
+        social-media page was checked (WHOIS, Page Transparency, admin location, creation
+        date). Long-standing official provenance and recently-created suspicious provenance
+        are both valid findings.
+    - id: official_source_verified
+      description: The claim was checked against the genuine organisation's official
+        website and verified channels to confirm whether the offer/promotion/programme/price
+        actually exists there.
+    - id: organisation_statement_sought
+      description: Any direct statement from the named organisation (press office,
+        official social account, customer service) confirming OR denying the offer
+        was sought and reported, or its absence noted.
+    - id: cross_reference_and_counterevidence
+      description: The claim was cross-referenced against reports/fact-checks of identical
+        offers elsewhere and against any evidence that the offer is in fact legitimate.
+  - id: online_scam_offer_verification/layer1_provenance_synthesis
+    type: synthesis
+    transition:
+    - if: continue
+      to: online_scam_offer_verification/layer2_official_verification
+    checks: []
+  - id: online_scam_offer_verification/layer2_official_verification
+    type: actions
+    actions:
+    - action: web_search
+      intent: Verify the domain and social-media provenance behind the offer.
+      query_guidance: Check WHOIS registration date/registrar and Facebook/X Page
+        Transparency (creation date, admin country); flag recently-created off-brand
+        sources.
+    - action: web_search
+      intent: Confirm the offer against the genuine organisation's official website
+        and verified channels.
+      query_guidance: Search the organisation's official site and verified social
+        accounts for the promotion, programme, or price; treat both a match and absence
+        as valid outcomes.
+    - action: web_search
+      intent: Find any direct statement from the named organisation or individual
+        confirming or denying the offer.
+      query_guidance: Search for official warnings, denials, or confirmations; weigh
+        confirmation and denial equally and report silence as unverified.
+    transition:
+    - if: the offer is clearly confirmed as genuine by official sources, or clearly
+        established as non-existent/fraudulent with consistent provenance, official
+        records, and organisation statement all pointing the same way
+      to: online_scam_offer_verification/layer3_corroboration
+    - if: findings are incomplete, contradictory, or the link/media origin or official
+        status could not be established
+      to: online_scam_offer_verification/layer3_corroboration
+    checks: []
+  - id: online_scam_offer_verification/layer3_corroboration
+    type: actions
+    actions:
+    - action: web_search
+      intent: Determine whether the offer is a known scam or a legitimate program
+        by cross-referencing fact-checks, templated variants, and official sources.
+      query_guidance: Search for the offer template and localized variants alongside
+        scam or fact-check reports, and check the organisation's official channels
+        for the promotion; weigh confirming against disconfirming evidence.
+    transition:
+    - if: continue
+      to: online_scam_offer_verification/layer3_synthesis
+    checks: []
+  - id: online_scam_offer_verification/layer3_synthesis
+    type: synthesis
+    transition:
+    - if: continue
+      to: finalize
+    checks: []
+  - id: scientific_medical_claim/layer0_scope
+    type: actions
+    actions:
+    - action: web_search
+      intent: Pin down the exact claim and trace it to its original source.
+      query_guidance: Identify the specific substance, effect, and qualifiers (e.g.
+        'cure' vs 'help', time frame); search for the attributed origin or first appearance
+        of the claim.
+    - action: web_search
+      intent: Find authoritative scientific and institutional evidence for or against
+        the claim.
+      query_guidance: Search official health bodies (WHO, CDC, FDA, EMA, NCI) and
+        peer-reviewed sources (PubMed, Cochrane, Nature) for evidence, accepting confirmation
+        or refutation equally.
+    transition:
+    - if: continue
+      to: scientific_medical_claim/layer1_synthesis
+    checks:
+    - id: claim_scope_calibrated
+      description: The precise scope and strength of the assertion was identified
+        (e.g. 'cures' vs 'may help', 'temporarily' vs 'permanently', 'proven in humans'
+        vs 'experimental in animals') so the verdict matches what is actually claimed.
+    - id: scientific_literature_reviewed
+      description: Relevant peer-reviewed studies, medical journals, or scientific
+        databases (e.g. PubMed, NLM, Nature, Cochrane) were searched for evidence
+        for OR against the claim.
+    - id: authoritative_guidance_checked
+      description: Official records or guidance from relevant health/regulatory/scientific
+        bodies (e.g. WHO, CDC, FDA, EMA, NCI, ACS, USDA) were consulted where applicable.
+    - id: expert_assessment_sought
+      description: Assessment from relevant subject-matter experts (e.g. oncologist,
+        dermatologist, nutritionist, veterinarian) or their published statements was
+        obtained where applicable.
+    - id: counterevidence_checked
+      description: Evidence contradicting the initial findings — corrections, opposing
+        studies, or dissenting expert views — was searched for before finalising.
+  - id: scientific_medical_claim/layer1_synthesis
+    type: synthesis
+    transition:
+    - if: the exact assertion is clearly supported or refuted by authoritative sources
+        found, with no open scope or plausibility questions
+      to: scientific_medical_claim/layer3_corroborate
+    - if: evidence is incomplete, the claim's scope is nuanced, or expert/physiological-plausibility
+        judgement is still needed
+      to: scientific_medical_claim/layer2_expert
+    checks: []
+  - id: scientific_medical_claim/layer3_corroborate
+    type: actions
+    actions:
+    - action: web_search
+      intent: Cross-check key facts against independent authoritative sources while
+        actively seeking contradicting evidence.
+      query_guidance: Search for corroborating authoritative sources plus corrections,
+        retractions, dissenting studies, or newer research; report confirmation, conflict,
+        or unclear as warranted.
+    transition:
+    - if: continue
+      to: scientific_medical_claim/layer3_synthesis
+    checks: []
+  - id: scientific_medical_claim/layer3_synthesis
+    type: synthesis
+    transition:
+    - if: continue
+      to: finalize
+    checks: []
+  - id: scientific_medical_claim/layer2_expert
+    type: actions
+    actions:
+    - action: web_search
+      intent: Assess scientific plausibility and evidence for the claimed effect via
+        expert and research sources
+      query_guidance: Search for relevant specialist opinions, clinical trials, and
+        systematic reviews addressing the exact claimed effect; mark unverified if
+        authoritative sources are silent.
+    - action: web_search
+      intent: Verify any attributed quote, statistic, or source context against primary
+        records
+      query_guidance: Locate the original person, institution, or figure cited to
+        confirm exact wording, numbers, and context.
+    transition:
+    - if: continue
+      to: scientific_medical_claim/layer3_corroborate
+    checks: []
+  - id: viral_claim_origin_and_authority_verification/layer0_origin
+    type: actions
+    actions:
+    - action: media
+      intent: Establish the true origin, date, and location of any attached media
+        and compare it with the claimed context, treating both a match and a mismatch
+        as valid findings.
+      query_guidance: Run reverse-image search on the image or extracted keyframes;
+        count only exact matches as evidence about this media. Trace watermarks, on-screen
+        text, or logos to the original publisher; report unverified if origin cannot
+        be established.
+    - action: web_search
+      intent: Trace the claim to its earliest source and identify who first made it.
+      query_guidance: Search distinctive names, quotes, titles, or watermark text
+        with date filters to find the earliest occurrence, then follow links to the
+        original post or article and check its captions, disclaimers, or transparency
+        pages.
+    transition:
+    - if: continue
+      to: viral_claim_origin_and_authority_verification/layer1_synthesis
+    checks:
+    - id: origin_traced
+      description: The claim (and any attached media) was traced toward its earliest/original
+        source — original poster, publishing site, watermark, or first report. If
+        the origin could not be established, this is reported as unverified rather
+        than assumed.
+    - id: media_context_matched
+      description: 'For attached or referenced media: the media''s true origin, date,
+        and location were established and compared against the claimed context. A
+        MATCH confirming the claim is as valid a finding as a MISMATCH. Reverse-image/keyframe
+        matches count only when they are EXACT (this same media); PARTIAL or lookalike
+        matches, or debunks of other footage of the same event, do not count as evidence
+        about this media.'
+    - id: source_nature_classified
+      description: 'The nature of the originating source was classified: authentic
+        news/official channel, satire/parody, an April-Fools or prank post, a novelty/commercial
+        product, or an unreliable/fabricated site. This classification is drawn from
+        stated disclaimers, transparency/about pages, or the source''s established
+        character — not inferred from the claim''s plausibility.'
+    - id: authoritative_confirmation_checked
+      description: The factual core was checked against authoritative records where
+        applicable — official government/agency statements, court communiques, named
+        spokespersons, primary documents, or relevant domain experts — to confirm
+        or refute the specific asserted fact.
+    - id: counterevidence_checked
+      description: Evidence both supporting and contradicting the claim was actively
+        sought, including official denials, corrections, and prior fact-checks, before
+        finalising.
+  - id: viral_claim_origin_and_authority_verification/layer1_synthesis
+    type: synthesis
+    transition:
+    - if: the origin is fully established, the source's nature is clear, and this
+        settles the claim conclusively (e.g. an EXACT media match confirming or contradicting
+        the context, or an explicit satire/prank/novelty disclaimer)
+      to: finalize
+    - if: the origin is known but the underlying factual assertion still needs confirmation
+        against authoritative records, or the origin remains unclear
+      to: viral_claim_origin_and_authority_verification/layer2_authority
+    checks: []
+  - id: viral_claim_origin_and_authority_verification/layer2_authority
+    type: actions
+    actions:
+    - action: web_search
+      intent: Verify the specific factual assertion against authoritative primary
+        sources
+      query_guidance: Search official agency sites, government/court press releases,
+        and reputable primary reporting for the exact claim; confirm names, figures,
+        and dates precisely.
+    - action: web_search
+      intent: Search for counter-evidence, official denials, and prior fact-checks
+        of this exact claim
+      query_guidance: Look for corrections, spokesperson denials, and existing fact-checks
+        (e.g. PIB Fact Check); ensure they address this specific claim, not a similar
+        case.
+    transition:
+    - if: continue
+      to: viral_claim_origin_and_authority_verification/layer2_synthesis
+    checks: []
+  - id: viral_claim_origin_and_authority_verification/layer2_synthesis
+    type: synthesis
+    transition:
+    - if: origin, source nature, and authoritative confirmation together resolve the
+        claim, or the origin genuinely cannot be established
+      to: finalize
+    - if: authoritative sources are still missing or contradictory on the core fact
+      to: viral_claim_origin_and_authority_verification/layer3_corroborate
+    checks: []
+  - id: viral_claim_origin_and_authority_verification/layer3_corroborate
+    type: actions
+    actions:
+    - action: web_search
+      intent: Corroborate the leading finding across independent authoritative sources
+        and resolve contradictions.
+      query_guidance: Cross-check the core fact against multiple independent primary
+        or official sources; weigh authority when they conflict, and mark it unverified
+        if unresolved.
+    transition:
+    - if: continue
+      to: finalize
+    checks: []
+  - id: origin_source_and_manipulation_verification/layer0_scope
+    type: actions
+    actions:
+    - action: media
+      intent: If media is attached, establish its true origin, earliest publication,
+        and original context, and screen it for manipulation, noting whether it matches
+        or mismatches the claimed context.
+      query_guidance: Run reverse-image/keyframe search and treat only EXACT matches
+        as evidence about this media; inspect for AI watermarks, synthetic or reused
+        audio, and note tool confidence or report inconclusive if origin cannot be
+        established.
+    - action: web_search
+      intent: Locate the primary source and authoritative context for the claim's
+        core assertion, whether confirming or refuting it.
+      query_guidance: Search the specific entity, event, date, statistic, or quote;
+        prefer originating organizations, official databases, and reputable news tied
+        to the claimed time and place, tracing quotes to the original clip and statistics
+        to their source dataset.
+    transition:
+    - if: continue
+      to: origin_source_and_manipulation_verification/layer1_synthesis
+    checks:
+    - id: media_origin_established
+      description: For any attached media, the true origin and earliest publication
+        date were investigated via reverse-image/keyframe search; an EXACT match (same
+        frames/image) was used to establish origin, while PARTIAL or lookalike matches
+        were treated as non-probative. If origin could not be established, this is
+        reported as unverified rather than assumed misused.
+    - id: media_manipulation_screened
+      description: The media was screened for signs of digital or AI manipulation
+        (synthetic/AI-generated watermarks, artificial or dubbed audio, altered voiceover,
+        deepfake artifacts). A finding of 'no manipulation detected' is as valid as
+        a finding of manipulation. If a detection tool is used, its confidence is
+        noted. If manipulation cannot be assessed, this is reported as inconclusive.
+    - id: claimed_context_compared
+      description: The media's (or statement's) established origin/date/location/wording
+        was compared against the context asserted in the claim. A MATCH (claim consistent
+        with the original) and a MISMATCH are both recorded as valid findings.
+    - id: primary_source_checked
+      description: The core factual assertion was checked against a primary source
+        — an official record/document, the organization's own publications/website,
+        an authoritative advisory or dataset, or a first-hand statement obtained directly
+        from the relevant body, official, or subject-matter expert.
+    - id: statistic_or_quote_verified
+      description: If the claim cites a statistic, figure, or attributed quote, the
+        originating dataset/report or the original statement was located and the figure/wording
+        verified in context, including the methodology or category definitions where
+        a number could be miscompared. Confirming and refuting the cited figure/quote
+        are equally valid outcomes.
+    - id: corroboration_checked
+      description: The finding was corroborated across at least one independent source,
+        and contradicting reports, corrections, official clarifications, or fact-checks
+        were searched for. For media, any 'debunk' counts only if it concerns THIS
+        exact media (EXACT frame/image match).
+  - id: origin_source_and_manipulation_verification/layer1_synthesis
+    type: synthesis
+    transition:
+    - if: media origin/manipulation status and/or primary source are established and
+        the claimed context, statistic, or quote is confirmed or refuted with sufficient,
+        consistent evidence
+      to: finalize
+    - if: origin or manipulation status is unresolved, the primary source or cited
+        figure/quote is still weak or single-sided, or the claim still needs comparison,
+        first-hand confirmation, or corroboration
+      to: origin_source_and_manipulation_verification/layer2_corroborate
+    checks: []
+  - id: origin_source_and_manipulation_verification/layer2_corroborate
+    type: actions
+    actions:
+    - action: web_search
+      intent: Confirm the unresolved factual details from primary or authoritative
+        sources.
+      query_guidance: Target the specific weak point (exact date, location, media
+        authenticity, official record wording, or dataset methodology) and seek a
+        direct statement from the relevant authority plus one independent corroborating
+        source.
+    - action: web_search
+      intent: Search for contradicting evidence, corrections, or fact-checks to avoid
+        a one-sided verdict.
+      query_guidance: Look for official corrections, clarifications, and fact-check
+        articles challenging the claim or prior findings; for media, verify any debunk
+        concerns this exact item and that manipulation claims are substantiated.
+    transition:
+    - if: continue
+      to: origin_source_and_manipulation_verification/layer2_synthesis
+    checks: []
+  - id: origin_source_and_manipulation_verification/layer2_synthesis
+    type: synthesis
+    transition:
+    - if: continue
+      to: finalize
+    checks: []
+  - id: statistical_claim_verification/layer0_source
+    type: actions
+    actions:
+    - action: web_search
+      intent: Locate the authoritative primary source and extract the exact figure
+        with its definition, unit, time period and scope
+      query_guidance: Search the issuing institution (statistics office, OBR, Eurostat,
+        OECD, central bank, UNHCR, journal, company release) and prefer the original
+        report over secondary coverage; record the precise value and stated definition.
+    - action: web_search
+      intent: Trace the claim's origin and exact wording to judge whether the figure
+        was cited faithfully
+      query_guidance: Find the original statement or document (Hansard, press office,
+        article, podcast) attributing the figure and compare its context to the claim.
+    - action: media
+      intent: If an image of a table, chart or document is attached, read its figures
+        and identify its true source
+      query_guidance: Extract the displayed numbers and determine the underlying dataset;
+        confirm authenticity and beware of lookalike documents.
+    transition:
+    - if: continue
+      to: statistical_claim_verification/layer1_synthesis
+    checks:
+    - id: primary_source_located
+      description: The authoritative primary source for the figure (official statistics
+        agency, government report, peer-reviewed study, company release, or the cited
+        institution) was located and the exact number extracted.
+    - id: figure_matches_source
+      description: The number, unit, time period, and geographic/entity scope stated
+        in the claim were compared against the primary source — a MATCH is as valid
+        a finding as a MISMATCH.
+    - id: definition_methodology_checked
+      description: The definitions, methodology, or measurement basis behind the figure
+        were examined (e.g. what population/category it counts, seasonal adjustment,
+        PPP adjustment, ranking basis) to confirm the claim uses the statistic correctly.
+    - id: framing_context_checked
+      description: Whether the figure genuinely supports the claim's framing or comparison
+        was assessed, including relevant comparators and expert interpretation; the
+        claim may be numerically accurate yet framed correctly or misleadingly.
+    - id: claim_origin_traced
+      description: The origin of the claim or figure (claimant statement, press office,
+        cited report) was traced where relevant.
+  - id: statistical_claim_verification/layer1_synthesis
+    type: synthesis
+    transition:
+    - if: the primary source and exact figure are confirmed and the claim's definitions,
+        time period, scope and framing are unambiguous
+      to: finalize
+    - if: the figure, its definition/methodology, comparator, or the claim's framing
+        remains unresolved or contested
+      to: statistical_claim_verification/layer2_context
+    checks: []
+  - id: statistical_claim_verification/layer2_context
+    type: actions
+    actions:
+    - action: web_search
+      intent: clarify what the statistic measures and gather comparator data to test
+        the claim's framing
+      query_guidance: Identify the metric's definition, adjustments, and basis, then
+        find comparator figures (other regions, prior years, averages) to judge comparative
+        or superlative wording.
+    - action: web_search
+      intent: seek expert interpretation and corroborating or contradictory sources
+        on the figure and its framing
+      query_guidance: Look for subject-matter experts, issuing-agency clarifications
+        or corrections, and alternative datasets that confirm or challenge both the
+        number and how it is presented.
+    transition:
+    - if: continue
+      to: statistical_claim_verification/layer2_synthesis
+    checks: []
+  - id: statistical_claim_verification/layer2_synthesis
+    type: synthesis
+    transition:
+    - if: the figure, its definition and the claim's framing are now sufficiently
+        resolved
+      to: finalize
+    - if: key aspects remain unverifiable after investigation
+      to: finalize
+    checks: []

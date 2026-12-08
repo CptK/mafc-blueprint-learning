@@ -34,6 +34,21 @@ class JudgeDecisionPayload(BaseModel):
     justification: str
 
 
+
+# The judge's default posture is to hedge when evidence is thin, which suppresses
+# direction flips at the cost of exact-bucket accuracy. MAFC_JUDGE_CONTRACT=baseline
+# (or "decisive") drops that instruction so the judge's confidence policy can be
+# compared against baselines that carry no such rule. Default is unchanged.
+_UNCERTAINTY_PREFERENCE = "If evidence is limited or mixed, prefer the appropriate uncertainty label.\n"
+
+
+def _uncertainty_preference_line() -> str:
+    import os
+
+    if os.environ.get("MAFC_JUDGE_CONTRACT", "ours").strip().lower() in ("baseline", "decisive"):
+        return ""
+    return _UNCERTAINTY_PREFERENCE
+
 class JudgeAgent(Agent):
     """Predict a benchmark label from a claim and accepted evidence."""
 
@@ -278,7 +293,7 @@ class JudgeAgent(Agent):
             "You are a benchmark judging agent.\n"
             "Predict exactly one allowed benchmark label.\n"
             "Use only the accepted evidence provided below.\n"
-            "If evidence is limited or mixed, prefer the appropriate uncertainty label.\n"
+            f"{_uncertainty_preference_line()}"
         )
         if self.extra_judge_rules:
             system_text += f"\nAdditional benchmark rules:\n{self.extra_judge_rules.strip()}\n"

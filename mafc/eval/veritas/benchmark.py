@@ -21,6 +21,7 @@ from mafc.eval.veritas.labels import (
     CLASS_DEFINITIONS_3,
     CLASS_MAPPING_7,
     CLASS_DEFINITIONS_7,
+    judge_contract_7,
     EXTRA_JUDGE_RULES_3,
     EXTRA_JUDGE_RULES_7,
     LABEL_NUMERIC_3,
@@ -101,8 +102,9 @@ class VeriTaS(Benchmark[VeriTaSBenchmarkSample]):
         # Configure class mapping, definitions, and judge rules based on label scheme
         if label_scheme == 7:
             self.class_mapping = CLASS_MAPPING_7
-            self.class_definitions = CLASS_DEFINITIONS_7
-            self.extra_judge_rules = EXTRA_JUDGE_RULES_7
+            # Normally CLASS_DEFINITIONS_7 / EXTRA_JUDGE_RULES_7; MAFC_JUDGE_CONTRACT
+            # swaps in the baseline-matched contract for the calibration ablation.
+            self.class_definitions, self.extra_judge_rules = judge_contract_7()
             self.label_numeric = LABEL_NUMERIC_7
         else:
             self.class_mapping = CLASS_MAPPING_3

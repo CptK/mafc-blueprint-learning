@@ -2,9 +2,9 @@ benchmark:
   name: veritas
   split: 2026_q1
   label_scheme: 7          # 3 (true/false/other) or 7 (full VeriTaS scheme)
-  data_path:  data/veritas_2026_q1  # override default data/<name>_<split> path
+  data_path:  data/veritas_2026_q1_with_fact_checks  # override default data/<name>_<split> path
   # sample_ids: ["123", "456"]  # run specific samples only
-  # first_n: 200               # run first N samples; remove to run all
+  first_n: 200               # run first N samples; remove to run all
 
 agents:
   fact_check:
@@ -48,9 +48,10 @@ blueprints:
   config_dir: out/learned_blueprints/2025/eom_v4
   selection_method: hybrid          # llm_tiebreak (default) | embedding_probe | hybrid
   probe_confidence_threshold: 0.8   # hybrid only
+  enable_refine_node: false
 
 run:
-  concurrency: 8           # claims processed in parallel (each in its own thread)
+  concurrency: 12           # claims processed in parallel (each in its own thread)
   timeout_per_sample:      # seconds per claim; leave empty for no timeout
   traces: true             # write per-claim trace files to out/<run>/traces/
   log_level: INFO          # DEBUG for verbose model I/O

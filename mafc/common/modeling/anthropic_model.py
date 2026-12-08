@@ -8,7 +8,7 @@ from ezmm import MultimodalSequence
 from mafc.common.modeling.model import API, APIResponse, Model, Response
 from mafc.common.modeling.message import Message, MessageRole
 from mafc.common.modeling.prompt import Prompt
-from mafc.common.modeling.utils import abbreviate, messages_with_videos_as_frames
+from mafc.common.modeling.utils import abbreviate
 from mafc.common.logger import logger
 
 encoding = tiktoken.get_encoding("cl100k_base")
@@ -375,7 +375,7 @@ class AnthropicModel(Model):
     def _do_generate(self, messages: list[Message]) -> Response:
         try:
             api_response = self.api(
-                messages_with_videos_as_frames(messages, self.video_frames_to_sample),
+                self._prepare_messages(messages),
                 temperature=self.temperature if self.send_temperature else None,
                 top_p=self.top_p if self.send_top_p else None,
                 max_response_length=self.max_response_length,
